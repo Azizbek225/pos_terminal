@@ -5,6 +5,7 @@ import '../../data/repositories/settings_repository.dart';
 import '../../services/scanner/camera_scanner.dart';
 import '../../services/sync/sync_service.dart';
 import '../../state/providers.dart';
+import '../../services/branding.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -115,7 +116,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(Icons.point_of_sale_rounded, size: 64, color: theme.colorScheme.primary),
+                      const Center(child: BrandLogo(height: 130, radius: 10)),
                       const SizedBox(height: 12),
                       Text('POS Terminal',
                           textAlign: TextAlign.center,

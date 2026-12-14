@@ -20,6 +20,7 @@ import '../settings/settings_page.dart';
 import '../suppliers/debts_page.dart';
 import '../users/users_page.dart';
 import 'top_panel.dart';
+import '../../services/branding.dart';
 
 /// Navigatsiya bo'limi.
 class _Dest {
@@ -124,7 +125,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               onDestinationSelected: (i) => setState(() => _index = i),
               leading: Padding(
                 padding: const EdgeInsets.only(top: 8, bottom: 8),
-                child: Icon(Icons.storefront, size: 32, color: Theme.of(context).colorScheme.primary),
+                child: const BrandLogo(height: 44, radius: 6),
               ),
               destinations: [
                 for (final d in dests)

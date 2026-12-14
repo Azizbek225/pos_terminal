@@ -8,6 +8,7 @@ import '../../state/providers.dart';
 import '../users/users_page.dart';
 import 'currency_widgets.dart';
 import 'home_shell.dart';
+import '../../services/branding.dart';
 
 /// Yuqori panel: bugungi savdo, o'rtacha chek, alertlar soni, sinxronlash holati,
 /// mavzu va foydalanuvchi menyusi. Barcha qiymatlar real-time.
@@ -69,6 +70,12 @@ class TopPanel extends ConsumerWidget {
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 4 : 8),
           child: Row(
             children: [
+              // Keng ekranda logo chap paneldagi menyu tepasida turadi.
+              if (compact)
+                const Padding(
+                  padding: EdgeInsets.only(right: 10),
+                  child: BrandLogo(height: 32, radius: 4),
+                ),
               _BranchSelector(compact: compact),
               Expanded(
                 child: SingleChildScrollView(
