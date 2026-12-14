@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../core/constants.dart';
 import '../../core/currency.dart';
 import '../../core/formatters.dart';
@@ -31,7 +33,15 @@ class StoreInfo {
     this.tin = '',
     this.footer = '',
     this.showUsd = false,
+    this.logo,
+    this.logoThermal = false,
   });
+
+  /// Chekdagi logo (PNG/JPG baytlari). null — logo chiqmaydi.
+  final Uint8List? logo;
+
+  /// Logo termoprinter (ESC/POS) chekida ham chiqsinmi.
+  final bool logoThermal;
   final String name;
 
   /// Chekda dollar narxlar ham chiqsinmi (sozlama). Aks holda faqat so'm.

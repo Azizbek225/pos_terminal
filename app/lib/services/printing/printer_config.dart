@@ -14,7 +14,12 @@ enum PrinterConnection {
 
   /// Server (PosServer.exe) turgan kompyuterga ulangan printer: telefon chekni
   /// sinxronlash serveri orqali yuboradi (Wi-Fi yoki Tailscale orqali).
-  server('server', 'Kompyuter printeri (server orqali)');
+  server('server', 'Kompyuter printeri (server orqali)'),
+
+  /// Oddiy (lazer, purkagichli, A4) printer: chek PDF ko'rinishida tizimning
+  /// chop etish xizmati orqali chiqariladi (Windows/macOS drayveri, Android
+  /// "Chop etish" xizmati). Printer nomi bo'sh bo'lsa — har safar tanlash oynasi.
+  document('document', 'Oddiy printer (lazer/A4, tizim orqali)');
 
   const PrinterConnection(this.code, this.label);
   final String code;
@@ -55,6 +60,7 @@ class PrinterConfig {
     this.labelWidthMm = 38,
     this.labelHeightMm = 35,
     this.labelGapMm = 2,
+    this.docPaper = DocPaper.a4,
   });
 
   final PrinterConnection connection;
@@ -82,7 +88,15 @@ class PrinterConfig {
   final double labelHeightMm;
   final double labelGapMm;
 
-  bool get enabled => connection != PrinterConnection.none && address.trim().isNotEmpty;
+  /// Oddiy printer (document) uchun qog'oz formati.
+  final DocPaper docPaper;
+
+  /// Oddiy printerda nom bo'sh bo'lishi mumkin — unda tanlash oynasi chiqadi.
+  bool get enabled =>
+      connection == PrinterConnection.document ||
+      (connection != PrinterConnection.none && address.trim().isNotEmpty);
+
+  bool get isDocument => connection == PrinterConnection.document;
 
   /// Bir qatordagi belgilar soni (Font A).
   int get charsPerLine => paperMm <= 58 ? 32 : 48;
@@ -101,6 +115,7 @@ class PrinterConfig {
         'labelW': labelWidthMm,
         'labelH': labelHeightMm,
         'labelGap': labelGapMm,
+        'docPaper': docPaper.code,
       };
 
   factory PrinterConfig.fromJson(Map<String, dynamic>? j) {
@@ -119,6 +134,7 @@ class PrinterConfig {
       labelWidthMm: (j['labelW'] as num?)?.toDouble() ?? 38,
       labelHeightMm: (j['labelH'] as num?)?.toDouble() ?? 35,
       labelGapMm: (j['labelGap'] as num?)?.toDouble() ?? 2,
+      docPaper: DocPaper.fromCode(j['docPaper'] as String?),
     );
   }
 
@@ -135,6 +151,7 @@ class PrinterConfig {
     double? labelWidthMm,
     double? labelHeightMm,
     double? labelGapMm,
+    DocPaper? docPaper,
   }) =>
       PrinterConfig(
         connection: connection ?? this.connection,
@@ -150,6 +167,7 @@ class PrinterConfig {
         labelWidthMm: labelWidthMm ?? this.labelWidthMm,
         labelHeightMm: labelHeightMm ?? this.labelHeightMm,
         labelGapMm: labelGapMm ?? this.labelGapMm,
+        docPaper: docPaper ?? this.docPaper,
       );
 }
 
@@ -165,4 +183,20 @@ enum PrintTarget {
 
   static PrintTarget fromCode(String? c) =>
       PrintTarget.values.firstWhere((x) => x.code == c, orElse: () => PrintTarget.first);
+}
+
+/// Oddiy printer uchun qog'oz formati.
+enum DocPaper {
+  a4('a4', 'A4'),
+  a5('a5', 'A5'),
+  roll80('roll80', 'Lenta 80 mm'),
+  roll58('roll58', 'Lenta 58 mm');
+
+  const DocPaper(this.code, this.label);
+  final String code;
+  final String label;
+
+  bool get isRoll => this == roll80 || this == roll58;
+
+  static DocPaper fromCode(String? c) => DocPaper.values.firstWhere((x) => x.code == c, orElse: () => DocPaper.a4);
 }
