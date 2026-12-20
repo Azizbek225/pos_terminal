@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/formatters.dart';
 import '../../data/database.dart';
+import '../../data/repositories/sale_repository.dart';
 import '../../data/repositories/settings_repository.dart';
 import '../../services/scanner/barcode_listener.dart';
 import '../../state/cart.dart';
@@ -78,6 +79,7 @@ class _PosPageState extends ConsumerState<PosPage> with SingleTickerProviderStat
     if (result == null || !mounted) return;
 
     setState(() => _paying = true);
+    SaleWithItems? sent;
     try {
       final user = ref.read(authProvider)!;
       final sale = await ref.read(checkoutServiceProvider).checkout(cart: cart, payment: result.payment, cashier: user);
@@ -93,10 +95,16 @@ class _PosPageState extends ConsumerState<PosPage> with SingleTickerProviderStat
       if (result.print) {
         await printAndReport(context, ref, sale);
       }
+      sent = sale;
     } catch (e) {
       if (mounted) showMessage(context, e.toString(), error: true);
     } finally {
       if (mounted) setState(() => _paying = false);
+      _searchFocus.requestFocus();
+    }
+    // Chekni mijozga yuborish oynasi (Sozlamalar → Printerlar'da o'chirish mumkin).
+    if (sent != null && mounted && (settings[SettingKeys.shareAfterPay] ?? '1') == '1') {
+      await showSendReceiptDialog(context, ref, sent);
       _searchFocus.requestFocus();
     }
   }

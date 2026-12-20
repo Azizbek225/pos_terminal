@@ -7,7 +7,9 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/constants.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../../services/branding.dart';
 import '../../services/demo_data.dart';
+import '../../services/product_images.dart';
 import '../../services/printing/printer_config.dart';
 import '../../services/scanner/camera_scanner.dart';
 import '../../services/sync/local_server.dart';
@@ -33,6 +35,8 @@ class SettingsPage extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           _StoreSection(values: s),
+          const SizedBox(height: 16),
+          _LogoSection(values: s),
           const SizedBox(height: 16),
           if (ref.watch(isOwnerProvider)) ...[
             const BranchesSection(),
@@ -138,6 +142,82 @@ class _StoreSection extends StatelessWidget {
       ),
     ],
   );
+}
+
+// ============================================================================
+//  Logo
+// ============================================================================
+
+class _LogoSection extends ConsumerWidget {
+  const _LogoSection({required this.values});
+  final Map<String, String> values;
+
+  Future<void> _pick(BuildContext context, WidgetRef ref) async {
+    try {
+      final name = await ProductImages.pick(context, camera: false, maxSize: 1000, title: 'Logo');
+      if (name == null) return;
+      await ref.read(settingsRepoProvider).set(SettingKeys.storeLogo, name);
+      if (context.mounted) showMessage(context, 'Logo yangilandi');
+    } catch (e) {
+      if (context.mounted) showMessage(context, 'Rasm tanlab bo\'lmadi: $e', error: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final repo = ref.read(settingsRepoProvider);
+    final custom = values[SettingKeys.storeLogo] ?? '';
+    final onReceipt = (values[SettingKeys.receiptLogo] ?? '1') == '1';
+    return SectionCard(
+      title: 'Logo',
+      child: Wrap(
+        spacing: 20,
+        runSpacing: 12,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const BrandLogo(height: 110),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text("Logo dasturda (kirish oynasi, yuqori panel) va chekda ko'rinadi."),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.image_outlined),
+                    label: const Text('Boshqa rasm tanlash'),
+                    onPressed: () => _pick(context, ref),
+                  ),
+                  if (custom.isNotEmpty)
+                    TextButton.icon(
+                      icon: const Icon(Icons.restore),
+                      label: const Text('Standart logo'),
+                      onPressed: () => repo.set(SettingKeys.storeLogo, ''),
+                    ),
+                ]),
+                const SizedBox(height: 4),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Chekda logo chiqsin'),
+                  subtitle: const Text('Oddiy printer, PDF va Telegram cheki'),
+                  value: onReceipt,
+                  onChanged: (v) => repo.set(SettingKeys.receiptLogo, v ? '1' : '0'),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Termoprinter chekida ham'),
+                  subtitle: const Text("Oq-qora rasm bo'lib chiqadi"),
+                  value: onReceipt && (values[SettingKeys.receiptLogoThermal] ?? '1') == '1',
+                  onChanged: onReceipt ? (v) => repo.set(SettingKeys.receiptLogoThermal, v ? '1' : '0') : null,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _AlertsSection extends ConsumerWidget {
@@ -250,13 +330,14 @@ class _PrintersSection extends ConsumerWidget {
     final s = ref.watch(settingsProvider).value ?? const {};
     final repo = ref.read(settingsRepoProvider);
     return SectionCard(
-      title: 'Printerlar (ESC/POS termoprinter)',
+      title: 'Printerlar (termoprinter va oddiy printer)',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
             "2 tagacha printer ulash mumkin: USB (kompyuter), Bluetooth (telefon/kompyuter) yoki Wi-Fi/LAN. "
-            "Chop etish internetga bog'liq emas — offline rejimda ham ishlaydi.",
+            "Lazer yoki boshqa oddiy printer uchun 'Oddiy printer (lazer/A4)' turini tanlang — chek PDF "
+            "ko'rinishida A4, A5 yoki lentaga chiqadi. Chop etish internetga bog'liq emas.",
           ),
           const SizedBox(height: 12),
           LayoutBuilder(
@@ -291,6 +372,11 @@ class _PrintersSection extends ConsumerWidget {
                 label: const Text("To'lovdan keyin avtomatik chop etish"),
                 selected: (s[SettingKeys.autoPrint] ?? '1') == '1',
                 onSelected: (v) => repo.set(SettingKeys.autoPrint, v ? '1' : '0'),
+              ),
+              FilterChip(
+                label: const Text("To'lovdan keyin chekni yuborish oynasi (Telegram)"),
+                selected: (s[SettingKeys.shareAfterPay] ?? '1') == '1',
+                onSelected: (v) => repo.set(SettingKeys.shareAfterPay, v ? '1' : '0'),
               ),
             ],
           ),
@@ -390,13 +476,19 @@ class _PrinterCardState extends ConsumerState<_PrinterCard> {
         _found = await service.systemPrinters();
       } else if (_cfg.connection == PrinterConnection.server) {
         _found = await service.serverPrinters();
+      } else if (_cfg.connection == PrinterConnection.document) {
+        final list = await service.documentPrinters();
+        _found = list.map((e) => '${e.$1}|${e.$2}').toList();
       }
       if (_found.isEmpty && mounted) {
         showMessage(
           context,
-          _cfg.connection == PrinterConnection.server
-              ? 'Kompyuterda printer topilmadi. Printer Windows\'ga o\'rnatilganini tekshiring.'
-              : 'Printer topilmadi. Bluetooth printerni avval telefon sozlamalarida juftlang.',
+          switch (_cfg.connection) {
+            PrinterConnection.server => 'Kompyuterda printer topilmadi. Printer Windows\'ga o\'rnatilganini tekshiring.',
+            PrinterConnection.document =>
+              "Printerlar ro'yxatini olib bo'lmadi. Nomni bo'sh qoldiring — chop etishda tanlash oynasi chiqadi.",
+            _ => 'Printer topilmadi. Bluetooth printerni avval telefon sozlamalarida juftlang.',
+          },
         );
       }
     } catch (e) {
@@ -419,6 +511,7 @@ class _PrinterCardState extends ConsumerState<_PrinterCard> {
       PrinterConnection.bluetooth => 'Bluetooth MAC manzil',
       PrinterConnection.system => 'Printer nomi (Windows/macOS/Linux) yoki /dev/usb/lp0',
       PrinterConnection.server => "Kompyuterdagi printer nomi (🔍 bilan tanlang)",
+      PrinterConnection.document => "Printer nomi (🔍 bilan tanlang; bo'sh — har safar tanlash oynasi)",
       PrinterConnection.none => 'Manzil',
     };
     return Card(
@@ -435,12 +528,16 @@ class _PrinterCardState extends ConsumerState<_PrinterCard> {
               decoration: const InputDecoration(labelText: 'Ulanish turi'),
               items: [for (final c in PrinterConnection.values) DropdownMenuItem(value: c, child: Text(c.label))],
               onChanged: (v) => setState(() {
-                _cfg = _cfg.copyWith(connection: v);
+                _cfg = _cfg.copyWith(
+                  connection: v,
+                  kind: v == PrinterConnection.document ? PrinterKind.receipt : null,
+                );
                 _found = [];
               }),
             ),
             if (conn != PrinterConnection.none) ...[
               const SizedBox(height: 10),
+              if (conn != PrinterConnection.document)
               SegmentedButton<PrinterKind>(
                 segments: [
                   for (final k in PrinterKind.values)
@@ -480,7 +577,8 @@ class _PrinterCardState extends ConsumerState<_PrinterCard> {
                   ],
                   if (conn == PrinterConnection.bluetooth ||
                       conn == PrinterConnection.system ||
-                      conn == PrinterConnection.server)
+                      conn == PrinterConnection.server ||
+                      conn == PrinterConnection.document)
                     IconButton(
                       tooltip: 'Qidirish',
                       onPressed: _busy ? null : _discover,
@@ -508,7 +606,26 @@ class _PrinterCardState extends ConsumerState<_PrinterCard> {
                   ],
                 ),
               const SizedBox(height: 10),
-              if (_cfg.kind == PrinterKind.label)
+              if (conn == PrinterConnection.document)
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text("Qog'oz:"),
+                    DropdownButton<DocPaper>(
+                      value: _cfg.docPaper,
+                      items: [for (final d in DocPaper.values) DropdownMenuItem(value: d, child: Text(d.label))],
+                      onChanged: (v) => setState(() => _cfg = _cfg.copyWith(docPaper: v)),
+                    ),
+                    DropdownButton<int>(
+                      value: _cfg.copies,
+                      items: [for (var i = 1; i <= 3; i++) DropdownMenuItem(value: i, child: Text('$i nusxa'))],
+                      onChanged: (v) => setState(() => _cfg = _cfg.copyWith(copies: v)),
+                    ),
+                  ],
+                )
+              else if (_cfg.kind == PrinterKind.label)
                 Row(children: [
                   for (final (c, label) in [
                     (_labelW, 'Eni, mm'),
@@ -565,7 +682,11 @@ class _PrinterCardState extends ConsumerState<_PrinterCard> {
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _test,
                     icon: const Icon(Icons.print),
-                    label: Text(_cfg.kind == PrinterKind.label ? "Sinov yorlig'i" : 'Sinov cheki'),
+                    label: Text(conn == PrinterConnection.document
+                        ? 'Sinov sahifasi'
+                        : _cfg.kind == PrinterKind.label
+                            ? "Sinov yorlig'i"
+                            : 'Sinov cheki'),
                   ),
                 const SizedBox(width: 8),
                 FilledButton(onPressed: _save, child: const Text('Saqlash')),

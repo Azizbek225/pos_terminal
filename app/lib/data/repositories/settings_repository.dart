@@ -12,6 +12,9 @@ class SettingKeys {
   static const storePhone = 'store.phone';
   static const storeTin = 'store.tin'; // STIR (INN)
   static const receiptFooter = 'receipt.footer';
+  static const storeLogo = 'store.logo'; // Tanlangan logo fayli (bo'sh — standart logo)
+  static const receiptLogo = 'receipt.logo'; // 1 | 0 — chekda (PDF, A4, Telegram) logo
+  static const receiptLogoThermal = 'receipt.logoThermal'; // 1 | 0 — termoprinter chekida ham logo
   static const receiptSeq = 'receipt.seq';
 
   static const deviceId = 'device.id';
@@ -28,6 +31,7 @@ class SettingKeys {
   static const printer2 = 'printer.2';
   static const printMode = 'printer.mode'; // first | second | both
   static const autoPrint = 'printer.auto';
+  static const shareAfterPay = 'receipt.shareAfterPay'; // 1 | 0 — to'lovdan keyin chekni yuborish oynasi
 
   static const syncUrl = 'sync.url';
   static const syncApiKey = 'sync.apiKey';

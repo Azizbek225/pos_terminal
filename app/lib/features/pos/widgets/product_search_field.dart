@@ -8,6 +8,7 @@ import '../../shell/common_widgets.dart';
 import '../../../core/formatters.dart';
 import '../../../data/database.dart';
 import '../../../services/scanner/camera_scanner.dart';
+import '../../../services/scanner/scan_text.dart';
 import '../../../state/providers.dart';
 
 /// Tezkor qidiruv maydoni: nom, shtrix-kod, artikul, brend yoki kategoriya.
@@ -33,8 +34,52 @@ class ProductSearchFieldState extends ConsumerState<ProductSearchField> {
   final _controller = TextEditingController();
   late final FocusNode _focus = widget.focusNode ?? FocusNode();
 
+  // Skaner Enter bosmasa ham kodni tanib olish: belgilar juda tez (har biri
+  // < 60 ms) kelib, keyin to'xtasa — bu skaner.
+  Timer? _scanTimer;
+  DateTime _lastChange = DateTime.fromMillisecondsSinceEpoch(0);
+  int _fastStreak = 0;
+  int _prevLen = 0;
+
+  void _onTextChanged(String v) {
+    final now = DateTime.now();
+    final gap = now.difference(_lastChange);
+    _lastChange = now;
+    if (v.length == _prevLen + 1 && gap <= const Duration(milliseconds: 60)) {
+      _fastStreak++;
+    } else {
+      _fastStreak = v.isEmpty ? 0 : 1;
+    }
+    _prevLen = v.length;
+    _scanTimer?.cancel();
+    if (_fastStreak >= 6) {
+      _scanTimer = Timer(const Duration(milliseconds: 250), () => _autoScan(v));
+    }
+  }
+
+  Future<void> _autoScan(String typed) async {
+    if (!mounted || _controller.text != typed) return;
+    final text = typed.trim();
+    if (text.length < 4 || _fastStreak < text.length - 1) return;
+    final code = _codeOf(text);
+    if (code == null) return;
+    await handleCode(code);
+    if (mounted) _clear();
+  }
+
+  /// Matn kod bo'lsa — kod (kirill tartibida yozilgan bo'lsa lotinchaga aylantirib).
+  static String? _codeOf(String text) {
+    if (_looksLikeCode(text)) return text;
+    if (ScanText.hasCyrillic(text)) {
+      final latin = ScanText.toLatinLayout(text);
+      if (_looksLikeCode(latin)) return latin;
+    }
+    return null;
+  }
+
   @override
   void dispose() {
+    _scanTimer?.cancel();
     _controller.dispose();
     if (widget.focusNode == null) _focus.dispose();
     super.dispose();
@@ -55,7 +100,12 @@ class ProductSearchFieldState extends ConsumerState<ProductSearchField> {
 
   /// Kod bo'yicha qidirish (skaner yoki kamera). Topilmasa — xabar.
   Future<bool> handleCode(String code) async {
-    final p = await ref.read(productRepoProvider).findByBarcode(code);
+    var p = await ref.read(productRepoProvider).findByBarcode(code);
+    if (p == null) {
+      // Kod boshqa maydonda (masalan, artikul qismi) bo'lsa — yagona moslik.
+      final r = await ref.read(productRepoProvider).search(code.trim(), limit: 2);
+      if (r.length == 1) p = r.single;
+    }
     if (!mounted) return false;
     if (p == null) {
       if (widget.onNotFound != null) {
@@ -110,14 +160,19 @@ class ProductSearchFieldState extends ConsumerState<ProductSearchField> {
               ],
             ),
           ),
-          onChanged: (_) => setState(() {}),
+          onChanged: (v) {
+            _onTextChanged(v);
+            setState(() {});
+          },
           // Enter bosilganda maydon fokusni yo'qotmasin (skaner ketma-ket ishlashi uchun).
           onEditingComplete: () {},
           onSubmitted: (v) async {
-            final text = v.trim();
-            if (text.isEmpty) return;
+            _scanTimer?.cancel();
+            final raw = v.trim();
+            if (raw.isEmpty) return;
             // Oddiy matn (nom) — ro'yxatdagi belgilangan variant darhol tanlanadi.
-            if (!_looksLikeCode(text)) {
+            final text = _codeOf(raw);
+            if (text == null) {
               onFieldSubmitted();
               return;
             }
@@ -129,7 +184,11 @@ class ProductSearchFieldState extends ConsumerState<ProductSearchField> {
               return;
             }
             final results = await ref.read(productRepoProvider).search(text, limit: 2);
-            if (results.isNotEmpty) {
+            if (results.length == 1) {
+              // Bitta mos tovar — ro'yxat chiqishini kutmasdan savatga.
+              widget.onPicked(results.single);
+              _clear();
+            } else if (results.isNotEmpty) {
               onFieldSubmitted();
             } else if (widget.onNotFound != null) {
               controller.clear();

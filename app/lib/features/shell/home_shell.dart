@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'common_widgets.dart';
@@ -20,6 +21,8 @@ import '../settings/settings_page.dart';
 import '../suppliers/debts_page.dart';
 import '../users/users_page.dart';
 import 'top_panel.dart';
+import '../../services/branding.dart';
+import '../../services/scanner/barcode_listener.dart';
 
 /// Navigatsiya bo'limi.
 class _Dest {
@@ -53,7 +56,11 @@ final _destinations = <_Dest>[
 class ShellNavigator extends Notifier<String> {
   @override
   String build() => '';
-  void open(String label) => state = label;
+  void open(String label) {
+    // Bir xil bo'limni qayta ochish ham ishlasin.
+    state = '';
+    state = label;
+  }
 }
 
 final shellNavProvider = NotifierProvider<ShellNavigator, String>(ShellNavigator.new);
@@ -96,6 +103,21 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     super.dispose();
   }
 
+  Future<void> _scanToCart(String code, List<_Dest> dests) async {
+    final p = await ref.read(productRepoProvider).findByBarcode(code);
+    if (!mounted) return;
+    if (p == null) {
+      SystemSound.play(SystemSoundType.alert);
+      showMessage(context, 'Tovar topilmadi: $code', error: true);
+      return;
+    }
+    ref.read(cartProvider.notifier).add(p);
+    SystemSound.play(SystemSoundType.click);
+    final i = dests.indexWhere((d) => d.label == 'Savdo');
+    if (i >= 0) setState(() => _index = i);
+    showMessage(context, "${p.name} savatga qo'shildi");
+  }
+
   @override
   Widget build(BuildContext context) {
     final role = ref.watch(currentRoleProvider);
@@ -112,7 +134,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
     final wide = MediaQuery.sizeOf(context).width >= 900;
     // Filial almashsa sahifa noldan quriladi (eski filial ma'lumoti qolmasligi uchun).
-    final page = KeyedSubtree(key: ValueKey('${dests[_index].label}@$branch'), child: dests[_index].builder());
+    final current = dests[_index].label;
+    // Boshqa bo'limda turib skanerlansa — tovar savatga qo'shilib, Savdo ochiladi.
+    // Savdo va Ombor (kirim) o'z skanerini ishlatadi.
+    final scanToCart = current != 'Savdo' && current != 'Ombor' && dests.any((d) => d.label == 'Savdo');
+    final page = BarcodeKeyboardListener(
+      enabled: scanToCart,
+      onBarcode: (code) => _scanToCart(code, dests),
+      child: KeyedSubtree(key: ValueKey('$current@$branch'), child: dests[_index].builder()),
+    );
 
     if (wide) {
       return Scaffold(
@@ -124,7 +154,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
               onDestinationSelected: (i) => setState(() => _index = i),
               leading: Padding(
                 padding: const EdgeInsets.only(top: 8, bottom: 8),
-                child: Icon(Icons.storefront, size: 32, color: Theme.of(context).colorScheme.primary),
+                child: const BrandLogo(height: 44, radius: 6),
               ),
               destinations: [
                 for (final d in dests)

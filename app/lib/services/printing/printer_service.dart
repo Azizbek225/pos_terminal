@@ -6,15 +6,18 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+import 'package:printing/printing.dart';
 
 import '../../core/constants.dart';
 import '../../data/repositories/sale_repository.dart';
 import '../../data/repositories/settings_repository.dart';
+import '../branding.dart';
 import 'escpos_builder.dart';
 import 'label.dart';
 import 'printer_config.dart';
 import 'tspl_builder.dart';
 import 'receipt_layout.dart';
+import 'receipt_pdf.dart';
 import 'windows_raw_printer.dart';
 
 class PrintException implements Exception {
@@ -50,9 +53,21 @@ class PrinterService {
   Future<void> saveConfig(int slot, PrinterConfig cfg) =>
       settings.setJson(slot == 1 ? SettingKeys.printer1 : SettingKeys.printer2, cfg.toJson());
 
-  Future<StoreInfo> storeInfo() async {
+  /// Do'kon ma'lumotlari. [withLogo] — chekda logo sozlamasi yoqilgan bo'lsa
+  /// logo baytlari ham yuklanadi.
+  Future<StoreInfo> storeInfo({bool withLogo = true}) async {
     final s = await settings.getAll();
+    Uint8List? logo;
+    if (withLogo && (s[SettingKeys.receiptLogo] ?? '1') == '1') {
+      try {
+        logo = await Branding.bytes(s[SettingKeys.storeLogo]);
+      } catch (e) {
+        debugPrint('Logo yuklanmadi: $e');
+      }
+    }
     return StoreInfo(
+      logo: logo,
+      logoThermal: (s[SettingKeys.receiptLogoThermal] ?? '1') == '1',
       name: (s[SettingKeys.storeName] ?? '').isEmpty ? "Xo'jalik mollari do'koni" : s[SettingKeys.storeName]!,
       address: s[SettingKeys.storeAddress] ?? '',
       phone: s[SettingKeys.storePhone] ?? '',
@@ -85,10 +100,16 @@ class PrinterService {
         continue;
       }
       try {
+        if (cfg.isDocument) {
+          await printDocument(sale, store, cfg, copy: copy);
+          results.add(PrintResult(slot, true));
+          continue;
+        }
         final lines = ReceiptLayout.build(sale, store, width: cfg.charsPerLine, copy: copy);
         final drawer = cfg.openDrawer && !copy && sale.sale.paidCash > 0 &&
             sale.sale.status == SaleStatus.completed.code;
-        final bytes = await EscPosBuilder.build(lines, cfg, openDrawer: drawer);
+        final bytes = await EscPosBuilder.build(lines, cfg,
+            openDrawer: drawer, logo: store.logoThermal ? store.logo : null);
         for (var c = 0; c < cfg.copies.clamp(1, 5); c++) {
           await send(cfg, bytes);
         }
@@ -103,6 +124,11 @@ class PrinterService {
   Future<void> printTest(int slot) async {
     final cfg = await config(slot);
     if (!cfg.enabled) throw PrintException('$slot-printer sozlanmagan');
+    if (cfg.isDocument) {
+      final pdf = await ReceiptPdf.testPage(cfg, await storeInfo());
+      await _printPdf(cfg, pdf, 'Sinov sahifasi');
+      return;
+    }
     await send(cfg, cfg.kind == PrinterKind.label ? TsplBuilder.testLabel(cfg) : await EscPosBuilder.testPage(cfg));
   }
 
@@ -119,11 +145,71 @@ class PrinterService {
   }) async {
     final cfg = await config(slot);
     if (!cfg.enabled) throw PrintException('$slot-printer sozlanmagan (Sozlamalar → Printerlar)');
+    if (cfg.isDocument) {
+      throw PrintException('$slot-printer oddiy printer — yorliq uchun termoprinter yoki yorliq printerini tanlang');
+    }
     final bytes = cfg.kind == PrinterKind.label
         ? TsplBuilder.labels(data, cfg, count: count, kind: kind, showName: showName, showPrice: showPrice)
         : await EscPosBuilder.labels(data, cfg,
             count: count, kind: kind, showName: showName, showPrice: showPrice);
     await send(cfg, bytes);
+  }
+
+  // --------------------------------------------------------------------------
+  //  Oddiy (lazer / A4) printer — PDF orqali
+  // --------------------------------------------------------------------------
+
+  /// Chekni PDF qilib oddiy printerga chiqarish.
+  Future<void> printDocument(SaleWithItems sale, StoreInfo store, PrinterConfig cfg, {bool copy = false}) async {
+    final pdf = await ReceiptPdf.build(sale, store, paper: cfg.docPaper, copy: copy);
+    final name = 'Chek ${sale.sale.receiptNo}';
+    // Tanlash oynasida nusxalar sonini foydalanuvchi o'zi belgilaydi.
+    final copies = cfg.address.trim().isEmpty ? 1 : cfg.copies.clamp(1, 5);
+    for (var c = 0; c < copies; c++) {
+      await _printPdf(cfg, pdf, name);
+    }
+  }
+
+  /// Sozlamasiz, bir martalik: tizimning chop etish oynasi bilan (printer va
+  /// formatni foydalanuvchi tanlaydi).
+  Future<bool> printWithDialog(SaleWithItems sale, {DocPaper paper = DocPaper.a4, bool copy = false}) async {
+    final store = await storeInfo();
+    final pdf = await ReceiptPdf.build(sale, store, paper: paper, copy: copy);
+    return Printing.layoutPdf(
+      name: 'Chek ${sale.sale.receiptNo}',
+      format: ReceiptPdf.format(paper),
+      onLayout: (_) async => pdf,
+    );
+  }
+
+  Future<void> _printPdf(PrinterConfig cfg, Uint8List pdf, String name) async {
+    final printer = cfg.address.trim();
+    final info = await Printing.info();
+    if (printer.isNotEmpty && info.directPrint) {
+      final ok = await Printing.directPrintPdf(
+        printer: Printer(url: printer, name: cfg.name.isEmpty ? printer : cfg.name),
+        name: name,
+        format: ReceiptPdf.format(cfg.docPaper),
+        onLayout: (_) async => pdf,
+      );
+      if (!ok) throw PrintException('Printer chop etmadi ($printer)');
+      return;
+    }
+    // Telefonda (Android "Chop etish" xizmati) yoki printer tanlanmagan bo'lsa — tanlash oynasi.
+    await Printing.layoutPdf(name: name, format: ReceiptPdf.format(cfg.docPaper), onLayout: (_) async => pdf);
+  }
+
+  /// Oddiy printer uchun tizimdagi printerlar: (nom, manzil/nom).
+  Future<List<(String, String)>> documentPrinters() async {
+    try {
+      final info = await Printing.info();
+      if (!info.canListPrinters) return [];
+      final list = await Printing.listPrinters();
+      return [for (final p in list) if (p.isAvailable) (p.name, p.url)];
+    } catch (e) {
+      debugPrint('Printerlar ro\'yxati: $e');
+      return [];
+    }
   }
 
   /// Baytlarni printerga yuborish (ulanish turiga qarab).
@@ -143,7 +229,10 @@ class PrinterService {
   }
 
   Future<void> _sendNow(PrinterConfig cfg, List<int> bytes) async {
-    if (kIsWeb && cfg.connection != PrinterConnection.server && cfg.connection != PrinterConnection.none) {
+    if (kIsWeb &&
+        cfg.connection != PrinterConnection.server &&
+        cfg.connection != PrinterConnection.none &&
+        cfg.connection != PrinterConnection.document) {
       throw PrintException("Brauzerda faqat 'Kompyuter printeri (server orqali)' ishlaydi (Sozlamalar → Printerlar)");
     }
     switch (cfg.connection) {
@@ -157,6 +246,8 @@ class PrinterService {
         await _sendSystem(cfg.address.trim(), bytes);
       case PrinterConnection.server:
         await _sendServer(cfg.address.trim(), bytes);
+      case PrinterConnection.document:
+        throw PrintException("Oddiy printerga faqat chek (PDF) chiqariladi");
     }
   }
 
