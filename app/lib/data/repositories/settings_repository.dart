@@ -31,6 +31,7 @@ class SettingKeys {
   static const printer2 = 'printer.2';
   static const printMode = 'printer.mode'; // first | second | both
   static const autoPrint = 'printer.auto';
+  static const shareAfterPay = 'receipt.shareAfterPay'; // 1 | 0 — to'lovdan keyin chekni yuborish oynasi
 
   static const syncUrl = 'sync.url';
   static const syncApiKey = 'sync.apiKey';

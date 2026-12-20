@@ -55,7 +55,12 @@ class ProductSearchFieldState extends ConsumerState<ProductSearchField> {
 
   /// Kod bo'yicha qidirish (skaner yoki kamera). Topilmasa — xabar.
   Future<bool> handleCode(String code) async {
-    final p = await ref.read(productRepoProvider).findByBarcode(code);
+    var p = await ref.read(productRepoProvider).findByBarcode(code);
+    if (p == null) {
+      // Kod boshqa maydonda (masalan, artikul qismi) bo'lsa — yagona moslik.
+      final r = await ref.read(productRepoProvider).search(code.trim(), limit: 2);
+      if (r.length == 1) p = r.single;
+    }
     if (!mounted) return false;
     if (p == null) {
       if (widget.onNotFound != null) {
@@ -129,7 +134,11 @@ class ProductSearchFieldState extends ConsumerState<ProductSearchField> {
               return;
             }
             final results = await ref.read(productRepoProvider).search(text, limit: 2);
-            if (results.isNotEmpty) {
+            if (results.length == 1) {
+              // Bitta mos tovar — ro'yxat chiqishini kutmasdan savatga.
+              widget.onPicked(results.single);
+              _clear();
+            } else if (results.isNotEmpty) {
               onFieldSubmitted();
             } else if (widget.onNotFound != null) {
               controller.clear();

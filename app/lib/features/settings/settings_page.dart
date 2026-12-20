@@ -373,6 +373,11 @@ class _PrintersSection extends ConsumerWidget {
                 selected: (s[SettingKeys.autoPrint] ?? '1') == '1',
                 onSelected: (v) => repo.set(SettingKeys.autoPrint, v ? '1' : '0'),
               ),
+              FilterChip(
+                label: const Text("To'lovdan keyin chekni yuborish oynasi (Telegram)"),
+                selected: (s[SettingKeys.shareAfterPay] ?? '1') == '1',
+                onSelected: (v) => repo.set(SettingKeys.shareAfterPay, v ? '1' : '0'),
+              ),
             ],
           ),
         ],

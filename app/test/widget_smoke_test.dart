@@ -168,6 +168,10 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 500));
     });
     await tester.pumpAndSettle();
+    // To'lovdan keyin chekni yuborish (Telegram) oynasi ochiladi.
+    expect(find.text('Chekni mijozga yuborasizmi?'), findsOneWidget);
+    await tester.tap(find.text('Yopish (Esc)'));
+    await tester.pumpAndSettle();
     final sales = await tester.runAsync(() => db.select(db.sales).get());
     final today = sales!.where((s) => s.discountAmount > 0).toList();
     expect(today, hasLength(1));

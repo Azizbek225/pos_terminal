@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
@@ -37,9 +38,24 @@ class ReceiptShare {
     // Rasm: 80 mm lenta ko'rinishi — telefonda o'qish qulay.
     final pdf = await ReceiptPdf.build(s, store, paper: DocPaper.roll80);
     await for (final page in Printing.raster(pdf, dpi: 220)) {
-      return (await page.toPng(), '$base.png', 'image/png');
+      // PDF sahifasi shaffof: Telegram (qorong'u mavzu) uni qora fonda ko'rsatadi
+      // va qora yozuvlar ko'rinmay qoladi. Shuning uchun oq fonga yotqizamiz.
+      return (onWhitePng(page.width, page.height, page.pixels), '$base.png', 'image/png');
     }
     throw Exception('Chek rasmini yaratib bo\'lmadi');
+  }
+
+  /// RGBA piksellarni oq fonga yotqizib, shaffofligi yo'q PNG qilish.
+  static Uint8List onWhitePng(int width, int height, Uint8List rgba) {
+    final out = img.Image(width: width, height: height);
+    for (var y = 0, i = 0; y < height; y++) {
+      for (var x = 0; x < width; x++, i += 4) {
+        final a = rgba[i + 3];
+        int mix(int c) => (c * a + 255 * (255 - a)) ~/ 255;
+        out.setPixelRgb(x, y, mix(rgba[i]), mix(rgba[i + 1]), mix(rgba[i + 2]));
+      }
+    }
+    return img.encodePng(out, level: 6);
   }
 
   /// Fayllarni ulashish oynasini qo'llaydigan platformalar.

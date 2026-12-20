@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -8,6 +9,7 @@ import 'package:pos_terminal/services/printing/escpos_builder.dart';
 import 'package:pos_terminal/services/printing/printer_config.dart';
 import 'package:pos_terminal/services/printing/receipt_layout.dart';
 import 'package:pos_terminal/services/printing/receipt_pdf.dart';
+import 'package:pos_terminal/services/printing/receipt_share.dart';
 import 'package:pos_terminal/state/cart.dart';
 
 import 'test_helpers.dart';
@@ -87,5 +89,14 @@ void main() {
     final withLogo = await EscPosBuilder.build(lines, cfg, logo: logo);
     expect(withLogo.length, greaterThan(plain.length + 1000));
     expect(SaleStatus.completed.code, sale.sale.status);
+  });
+
+  test("Telegram rasmi: shaffof joy oq bo'ladi, yozuv qora qoladi", () {
+    // 2x1: shaffof piksel va qora (yozuv) piksel.
+    final rgba = Uint8List.fromList([0, 0, 0, 0, 0, 0, 0, 255]);
+    final png = img.decodePng(ReceiptShare.onWhitePng(2, 1, rgba))!;
+    expect(png.numChannels, 3);
+    expect(png.getPixel(0, 0).r, 255);
+    expect(png.getPixel(1, 0).r, 0);
   });
 }

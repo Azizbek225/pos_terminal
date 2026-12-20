@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants.dart';
+import '../../../core/formatters.dart';
 import '../../../data/repositories/sale_repository.dart';
 import '../../../services/printing/printer_config.dart';
 import '../../../services/printing/receipt_layout.dart';
@@ -76,6 +77,67 @@ Future<void> printWithSystemDialog(BuildContext context, WidgetRef ref, SaleWith
   } catch (e) {
     if (context.mounted) showMessage(context, 'Chop etib bo\'lmadi: $e', error: true);
   }
+}
+
+/// To'lovdan keyin: chekni mijozga yuborish oynasi (Telegram va boshqalar).
+Future<void> showSendReceiptDialog(BuildContext context, WidgetRef ref, SaleWithItems s) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) {
+      Future<void> run(Future<void> Function(BuildContext) action) async {
+        await action(dialogContext);
+        if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+      }
+
+      final change = s.sale.changeAmount;
+      return AlertDialog(
+        icon: const Icon(Icons.check_circle, color: Colors.green, size: 40),
+        title: Text('Chek ${s.sale.receiptNo} saqlandi'),
+        content: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Jami: ${Fmt.money(s.sale.total)}${change > 0 ? '   ·   Qaytim: ${Fmt.money(change)}' : ''}',
+                  textAlign: TextAlign.center, style: Theme.of(dialogContext).textTheme.titleMedium),
+              const SizedBox(height: 6),
+              const Text('Chekni mijozga yuborasizmi?', textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              if (ReceiptShare.canShareFiles) ...[
+                FilledButton.icon(
+                  icon: const Icon(Icons.send),
+                  label: const Text('Telegram orqali yuborish (rasm)'),
+                  onPressed: () => run((c) => shareReceipt(c, ref, s, ShareFormat.image)),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
+                  label: const Text('PDF qilib yuborish'),
+                  onPressed: () => run((c) => shareReceipt(c, ref, s, ShareFormat.pdf)),
+                ),
+              ],
+              if (ReceiptShare.canSaveToFolder) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.save_alt),
+                  label: const Text('Rasm qilib saqlash (Telegram oynasiga sudrash uchun)'),
+                  onPressed: () => run((c) => saveReceiptFile(c, ref, s, ShareFormat.image)),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Yopish (Esc)'),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// "Ulashish" tugmasi: Telegram uchun rasm yoki PDF, kompyuterda — faylga saqlash.
