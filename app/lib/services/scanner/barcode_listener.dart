@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
+
+import 'scan_text.dart';
 import 'package:flutter/widgets.dart';
 
 /// USB va Bluetooth (HID rejimidagi) shtrix-kod skanerlarini qo'llab-quvvatlash.
@@ -37,6 +41,15 @@ class _BarcodeKeyboardListenerState extends State<BarcodeKeyboardListener> {
   final _buffer = StringBuffer();
   DateTime _last = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// Enter yubormaydigan skanerlar uchun: tez kelgan belgilar to'xtasa — kod tugadi.
+  Timer? _endTimer;
+
+  void _emit() {
+    final code = ScanText.toLatinLayout(_buffer.toString());
+    _reset();
+    widget.onBarcode(code);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -45,6 +58,7 @@ class _BarcodeKeyboardListenerState extends State<BarcodeKeyboardListener> {
 
   @override
   void dispose() {
+    _endTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_onKey);
     super.dispose();
   }
@@ -66,15 +80,16 @@ class _BarcodeKeyboardListenerState extends State<BarcodeKeyboardListener> {
     final gap = now.difference(_last);
     _last = now;
 
-    if (event.logicalKey == LogicalKeyboardKey.enter || event.logicalKey == LogicalKeyboardKey.numpadEnter) {
-      final code = _buffer.toString();
-      // Enter ham tez kelishi kerak — aks holda bu qo'lda yozilgan matn.
+    if (event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter ||
+        event.logicalKey == LogicalKeyboardKey.tab) {
+      // Enter (yoki Tab) ham tez kelishi kerak — aks holda bu qo'lda yozilgan matn.
       final fast = gap <= widget.maxKeyInterval * 3;
-      _reset();
-      if (code.length >= widget.minLength && fast) {
-        widget.onBarcode(code);
+      if (_buffer.length >= widget.minLength && fast) {
+        _emit();
         return true;
       }
+      _reset();
       return false;
     }
 
@@ -85,10 +100,19 @@ class _BarcodeKeyboardListenerState extends State<BarcodeKeyboardListener> {
       _reset();
     }
     _buffer.write(ch);
+    _endTimer?.cancel();
+    if (_buffer.length >= 6) {
+      _endTimer = Timer(const Duration(milliseconds: 200), () {
+        if (mounted && widget.enabled && _buffer.length >= 6) _emit();
+      });
+    }
     return false;
   }
 
-  void _reset() => _buffer.clear();
+  void _reset() {
+    _endTimer?.cancel();
+    _buffer.clear();
+  }
 
   @override
   Widget build(BuildContext context) => widget.child;
