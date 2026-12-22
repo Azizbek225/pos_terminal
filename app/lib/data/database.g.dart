@@ -4819,6 +4819,18 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, Sale> {
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _customerCodeMeta = const VerificationMeta(
+    'customerCode',
+  );
+  @override
+  late final GeneratedColumn<String> customerCode = GeneratedColumn<String>(
+    'customer_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _paidUsdMeta = const VerificationMeta(
     'paidUsd',
   );
@@ -4876,6 +4888,7 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, Sale> {
     debtAmount,
     customerId,
     customerName,
+    customerCode,
     paidUsd,
     usdRate,
   ];
@@ -5119,6 +5132,15 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, Sale> {
         ),
       );
     }
+    if (data.containsKey('customer_code')) {
+      context.handle(
+        _customerCodeMeta,
+        customerCode.isAcceptableOrUnknown(
+          data['customer_code']!,
+          _customerCodeMeta,
+        ),
+      );
+    }
     if (data.containsKey('paid_usd')) {
       context.handle(
         _paidUsdMeta,
@@ -5264,6 +5286,10 @@ class $SalesTable extends Sales with TableInfo<$SalesTable, Sale> {
         DriftSqlType.string,
         data['${effectivePrefix}customer_name'],
       )!,
+      customerCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}customer_code'],
+      )!,
       paidUsd: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}paid_usd'],
@@ -5316,6 +5342,9 @@ class Sale extends DataClass implements Insertable<Sale> {
   final String customerId;
   final String customerName;
 
+  /// Doimiy mijozning ID raqami (brelok kodi) — chekda chiqadi.
+  final String customerCode;
+
   /// Dollar bilan to'langan naqd (dollarda) va savdo paytidagi kurs (so'm/$).
   /// `paidUsd * usdRate` so'm to'lovga qo'shiladi.
   final double paidUsd;
@@ -5352,6 +5381,7 @@ class Sale extends DataClass implements Insertable<Sale> {
     required this.debtAmount,
     required this.customerId,
     required this.customerName,
+    required this.customerCode,
     required this.paidUsd,
     required this.usdRate,
   });
@@ -5395,6 +5425,7 @@ class Sale extends DataClass implements Insertable<Sale> {
     map['debt_amount'] = Variable<int>(debtAmount);
     map['customer_id'] = Variable<String>(customerId);
     map['customer_name'] = Variable<String>(customerName);
+    map['customer_code'] = Variable<String>(customerCode);
     map['paid_usd'] = Variable<double>(paidUsd);
     map['usd_rate'] = Variable<int>(usdRate);
     return map;
@@ -5439,6 +5470,7 @@ class Sale extends DataClass implements Insertable<Sale> {
       debtAmount: Value(debtAmount),
       customerId: Value(customerId),
       customerName: Value(customerName),
+      customerCode: Value(customerCode),
       paidUsd: Value(paidUsd),
       usdRate: Value(usdRate),
     );
@@ -5483,6 +5515,7 @@ class Sale extends DataClass implements Insertable<Sale> {
       debtAmount: serializer.fromJson<int>(json['debtAmount']),
       customerId: serializer.fromJson<String>(json['customerId']),
       customerName: serializer.fromJson<String>(json['customerName']),
+      customerCode: serializer.fromJson<String>(json['customerCode']),
       paidUsd: serializer.fromJson<double>(json['paidUsd']),
       usdRate: serializer.fromJson<int>(json['usdRate']),
     );
@@ -5522,6 +5555,7 @@ class Sale extends DataClass implements Insertable<Sale> {
       'debtAmount': serializer.toJson<int>(debtAmount),
       'customerId': serializer.toJson<String>(customerId),
       'customerName': serializer.toJson<String>(customerName),
+      'customerCode': serializer.toJson<String>(customerCode),
       'paidUsd': serializer.toJson<double>(paidUsd),
       'usdRate': serializer.toJson<int>(usdRate),
     };
@@ -5559,6 +5593,7 @@ class Sale extends DataClass implements Insertable<Sale> {
     int? debtAmount,
     String? customerId,
     String? customerName,
+    String? customerCode,
     double? paidUsd,
     int? usdRate,
   }) => Sale(
@@ -5595,6 +5630,7 @@ class Sale extends DataClass implements Insertable<Sale> {
     debtAmount: debtAmount ?? this.debtAmount,
     customerId: customerId ?? this.customerId,
     customerName: customerName ?? this.customerName,
+    customerCode: customerCode ?? this.customerCode,
     paidUsd: paidUsd ?? this.paidUsd,
     usdRate: usdRate ?? this.usdRate,
   );
@@ -5657,6 +5693,9 @@ class Sale extends DataClass implements Insertable<Sale> {
       customerName: data.customerName.present
           ? data.customerName.value
           : this.customerName,
+      customerCode: data.customerCode.present
+          ? data.customerCode.value
+          : this.customerCode,
       paidUsd: data.paidUsd.present ? data.paidUsd.value : this.paidUsd,
       usdRate: data.usdRate.present ? data.usdRate.value : this.usdRate,
     );
@@ -5696,6 +5735,7 @@ class Sale extends DataClass implements Insertable<Sale> {
           ..write('debtAmount: $debtAmount, ')
           ..write('customerId: $customerId, ')
           ..write('customerName: $customerName, ')
+          ..write('customerCode: $customerCode, ')
           ..write('paidUsd: $paidUsd, ')
           ..write('usdRate: $usdRate')
           ..write(')'))
@@ -5735,6 +5775,7 @@ class Sale extends DataClass implements Insertable<Sale> {
     debtAmount,
     customerId,
     customerName,
+    customerCode,
     paidUsd,
     usdRate,
   ]);
@@ -5773,6 +5814,7 @@ class Sale extends DataClass implements Insertable<Sale> {
           other.debtAmount == this.debtAmount &&
           other.customerId == this.customerId &&
           other.customerName == this.customerName &&
+          other.customerCode == this.customerCode &&
           other.paidUsd == this.paidUsd &&
           other.usdRate == this.usdRate);
 }
@@ -5809,6 +5851,7 @@ class SalesCompanion extends UpdateCompanion<Sale> {
   final Value<int> debtAmount;
   final Value<String> customerId;
   final Value<String> customerName;
+  final Value<String> customerCode;
   final Value<double> paidUsd;
   final Value<int> usdRate;
   final Value<int> rowid;
@@ -5844,6 +5887,7 @@ class SalesCompanion extends UpdateCompanion<Sale> {
     this.debtAmount = const Value.absent(),
     this.customerId = const Value.absent(),
     this.customerName = const Value.absent(),
+    this.customerCode = const Value.absent(),
     this.paidUsd = const Value.absent(),
     this.usdRate = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -5880,6 +5924,7 @@ class SalesCompanion extends UpdateCompanion<Sale> {
     this.debtAmount = const Value.absent(),
     this.customerId = const Value.absent(),
     this.customerName = const Value.absent(),
+    this.customerCode = const Value.absent(),
     this.paidUsd = const Value.absent(),
     this.usdRate = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -5924,6 +5969,7 @@ class SalesCompanion extends UpdateCompanion<Sale> {
     Expression<int>? debtAmount,
     Expression<String>? customerId,
     Expression<String>? customerName,
+    Expression<String>? customerCode,
     Expression<double>? paidUsd,
     Expression<int>? usdRate,
     Expression<int>? rowid,
@@ -5961,6 +6007,7 @@ class SalesCompanion extends UpdateCompanion<Sale> {
       if (debtAmount != null) 'debt_amount': debtAmount,
       if (customerId != null) 'customer_id': customerId,
       if (customerName != null) 'customer_name': customerName,
+      if (customerCode != null) 'customer_code': customerCode,
       if (paidUsd != null) 'paid_usd': paidUsd,
       if (usdRate != null) 'usd_rate': usdRate,
       if (rowid != null) 'rowid': rowid,
@@ -5999,6 +6046,7 @@ class SalesCompanion extends UpdateCompanion<Sale> {
     Value<int>? debtAmount,
     Value<String>? customerId,
     Value<String>? customerName,
+    Value<String>? customerCode,
     Value<double>? paidUsd,
     Value<int>? usdRate,
     Value<int>? rowid,
@@ -6035,6 +6083,7 @@ class SalesCompanion extends UpdateCompanion<Sale> {
       debtAmount: debtAmount ?? this.debtAmount,
       customerId: customerId ?? this.customerId,
       customerName: customerName ?? this.customerName,
+      customerCode: customerCode ?? this.customerCode,
       paidUsd: paidUsd ?? this.paidUsd,
       usdRate: usdRate ?? this.usdRate,
       rowid: rowid ?? this.rowid,
@@ -6137,6 +6186,9 @@ class SalesCompanion extends UpdateCompanion<Sale> {
     if (customerName.present) {
       map['customer_name'] = Variable<String>(customerName.value);
     }
+    if (customerCode.present) {
+      map['customer_code'] = Variable<String>(customerCode.value);
+    }
     if (paidUsd.present) {
       map['paid_usd'] = Variable<double>(paidUsd.value);
     }
@@ -6183,6 +6235,7 @@ class SalesCompanion extends UpdateCompanion<Sale> {
           ..write('debtAmount: $debtAmount, ')
           ..write('customerId: $customerId, ')
           ..write('customerName: $customerName, ')
+          ..write('customerCode: $customerCode, ')
           ..write('paidUsd: $paidUsd, ')
           ..write('usdRate: $usdRate, ')
           ..write('rowid: $rowid')
@@ -13743,6 +13796,30 @@ class $CustomersTable extends Customers
     requiredDuringInsert: false,
     defaultValue: const Constant('UZS'),
   );
+  static const VerificationMeta _cardCodeMeta = const VerificationMeta(
+    'cardCode',
+  );
+  @override
+  late final GeneratedColumn<String> cardCode = GeneratedColumn<String>(
+    'card_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _discountPercentMeta = const VerificationMeta(
+    'discountPercent',
+  );
+  @override
+  late final GeneratedColumn<double> discountPercent = GeneratedColumn<double>(
+    'discount_percent',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     createdAt,
@@ -13758,6 +13835,8 @@ class $CustomersTable extends Customers
     note,
     isActive,
     currency,
+    cardCode,
+    discountPercent,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -13854,6 +13933,21 @@ class $CustomersTable extends Customers
         currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
       );
     }
+    if (data.containsKey('card_code')) {
+      context.handle(
+        _cardCodeMeta,
+        cardCode.isAcceptableOrUnknown(data['card_code']!, _cardCodeMeta),
+      );
+    }
+    if (data.containsKey('discount_percent')) {
+      context.handle(
+        _discountPercentMeta,
+        discountPercent.isAcceptableOrUnknown(
+          data['discount_percent']!,
+          _discountPercentMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -13915,6 +14009,14 @@ class $CustomersTable extends Customers
         DriftSqlType.string,
         data['${effectivePrefix}currency'],
       )!,
+      cardCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}card_code'],
+      )!,
+      discountPercent: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}discount_percent'],
+      )!,
     );
   }
 
@@ -13940,6 +14042,12 @@ class Customer extends DataClass implements Insertable<Customer> {
 
   /// Qarz valyutasi: UZS yoki USD. USD bo'lsa daftardagi summalar SENTDA.
   final String currency;
+
+  /// Mijoz ID raqami: brelokdagi shtrix-kod yoki qo'lda berilgan raqam.
+  final String cardCode;
+
+  /// Doimiy skidka (%), savdoda mijoz tanlanganda o'zi qo'llanadi.
+  final double discountPercent;
   const Customer({
     required this.createdAt,
     required this.updatedAt,
@@ -13954,6 +14062,8 @@ class Customer extends DataClass implements Insertable<Customer> {
     required this.note,
     required this.isActive,
     required this.currency,
+    required this.cardCode,
+    required this.discountPercent,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -13971,6 +14081,8 @@ class Customer extends DataClass implements Insertable<Customer> {
     map['note'] = Variable<String>(note);
     map['is_active'] = Variable<bool>(isActive);
     map['currency'] = Variable<String>(currency);
+    map['card_code'] = Variable<String>(cardCode);
+    map['discount_percent'] = Variable<double>(discountPercent);
     return map;
   }
 
@@ -13989,6 +14101,8 @@ class Customer extends DataClass implements Insertable<Customer> {
       note: Value(note),
       isActive: Value(isActive),
       currency: Value(currency),
+      cardCode: Value(cardCode),
+      discountPercent: Value(discountPercent),
     );
   }
 
@@ -14011,6 +14125,8 @@ class Customer extends DataClass implements Insertable<Customer> {
       note: serializer.fromJson<String>(json['note']),
       isActive: serializer.fromJson<bool>(json['isActive']),
       currency: serializer.fromJson<String>(json['currency']),
+      cardCode: serializer.fromJson<String>(json['cardCode']),
+      discountPercent: serializer.fromJson<double>(json['discountPercent']),
     );
   }
   @override
@@ -14030,6 +14146,8 @@ class Customer extends DataClass implements Insertable<Customer> {
       'note': serializer.toJson<String>(note),
       'isActive': serializer.toJson<bool>(isActive),
       'currency': serializer.toJson<String>(currency),
+      'cardCode': serializer.toJson<String>(cardCode),
+      'discountPercent': serializer.toJson<double>(discountPercent),
     };
   }
 
@@ -14047,6 +14165,8 @@ class Customer extends DataClass implements Insertable<Customer> {
     String? note,
     bool? isActive,
     String? currency,
+    String? cardCode,
+    double? discountPercent,
   }) => Customer(
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -14061,6 +14181,8 @@ class Customer extends DataClass implements Insertable<Customer> {
     note: note ?? this.note,
     isActive: isActive ?? this.isActive,
     currency: currency ?? this.currency,
+    cardCode: cardCode ?? this.cardCode,
+    discountPercent: discountPercent ?? this.discountPercent,
   );
   Customer copyWithCompanion(CustomersCompanion data) {
     return Customer(
@@ -14077,6 +14199,10 @@ class Customer extends DataClass implements Insertable<Customer> {
       note: data.note.present ? data.note.value : this.note,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
       currency: data.currency.present ? data.currency.value : this.currency,
+      cardCode: data.cardCode.present ? data.cardCode.value : this.cardCode,
+      discountPercent: data.discountPercent.present
+          ? data.discountPercent.value
+          : this.discountPercent,
     );
   }
 
@@ -14095,7 +14221,9 @@ class Customer extends DataClass implements Insertable<Customer> {
           ..write('address: $address, ')
           ..write('note: $note, ')
           ..write('isActive: $isActive, ')
-          ..write('currency: $currency')
+          ..write('currency: $currency, ')
+          ..write('cardCode: $cardCode, ')
+          ..write('discountPercent: $discountPercent')
           ..write(')'))
         .toString();
   }
@@ -14115,6 +14243,8 @@ class Customer extends DataClass implements Insertable<Customer> {
     note,
     isActive,
     currency,
+    cardCode,
+    discountPercent,
   );
   @override
   bool operator ==(Object other) =>
@@ -14132,7 +14262,9 @@ class Customer extends DataClass implements Insertable<Customer> {
           other.address == this.address &&
           other.note == this.note &&
           other.isActive == this.isActive &&
-          other.currency == this.currency);
+          other.currency == this.currency &&
+          other.cardCode == this.cardCode &&
+          other.discountPercent == this.discountPercent);
 }
 
 class CustomersCompanion extends UpdateCompanion<Customer> {
@@ -14149,6 +14281,8 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
   final Value<String> note;
   final Value<bool> isActive;
   final Value<String> currency;
+  final Value<String> cardCode;
+  final Value<double> discountPercent;
   final Value<int> rowid;
   const CustomersCompanion({
     this.createdAt = const Value.absent(),
@@ -14164,6 +14298,8 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     this.note = const Value.absent(),
     this.isActive = const Value.absent(),
     this.currency = const Value.absent(),
+    this.cardCode = const Value.absent(),
+    this.discountPercent = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CustomersCompanion.insert({
@@ -14180,6 +14316,8 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     this.note = const Value.absent(),
     this.isActive = const Value.absent(),
     this.currency = const Value.absent(),
+    this.cardCode = const Value.absent(),
+    this.discountPercent = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : createdAt = Value(createdAt),
        updatedAt = Value(updatedAt),
@@ -14199,6 +14337,8 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     Expression<String>? note,
     Expression<bool>? isActive,
     Expression<String>? currency,
+    Expression<String>? cardCode,
+    Expression<double>? discountPercent,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -14215,6 +14355,8 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
       if (note != null) 'note': note,
       if (isActive != null) 'is_active': isActive,
       if (currency != null) 'currency': currency,
+      if (cardCode != null) 'card_code': cardCode,
+      if (discountPercent != null) 'discount_percent': discountPercent,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -14233,6 +14375,8 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     Value<String>? note,
     Value<bool>? isActive,
     Value<String>? currency,
+    Value<String>? cardCode,
+    Value<double>? discountPercent,
     Value<int>? rowid,
   }) {
     return CustomersCompanion(
@@ -14249,6 +14393,8 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
       note: note ?? this.note,
       isActive: isActive ?? this.isActive,
       currency: currency ?? this.currency,
+      cardCode: cardCode ?? this.cardCode,
+      discountPercent: discountPercent ?? this.discountPercent,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -14295,6 +14441,12 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
     if (currency.present) {
       map['currency'] = Variable<String>(currency.value);
     }
+    if (cardCode.present) {
+      map['card_code'] = Variable<String>(cardCode.value);
+    }
+    if (discountPercent.present) {
+      map['discount_percent'] = Variable<double>(discountPercent.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -14317,6 +14469,8 @@ class CustomersCompanion extends UpdateCompanion<Customer> {
           ..write('note: $note, ')
           ..write('isActive: $isActive, ')
           ..write('currency: $currency, ')
+          ..write('cardCode: $cardCode, ')
+          ..write('discountPercent: $discountPercent, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -18048,6 +18202,7 @@ typedef $$SalesTableCreateCompanionBuilder = SalesCompanion Function({
   Value<int> debtAmount,
   Value<String> customerId,
   Value<String> customerName,
+  Value<String> customerCode,
   Value<double> paidUsd,
   Value<int> usdRate,
   Value<int> rowid,
@@ -18084,6 +18239,7 @@ typedef $$SalesTableUpdateCompanionBuilder = SalesCompanion Function({
   Value<int> debtAmount,
   Value<String> customerId,
   Value<String> customerName,
+  Value<String> customerCode,
   Value<double> paidUsd,
   Value<int> usdRate,
   Value<int> rowid,
@@ -18272,6 +18428,11 @@ class $$SalesTableFilterComposer extends Composer<_$AppDatabase, $SalesTable> {
 
   ColumnFilters<String> get customerName => $composableBuilder(
     column: $table.customerName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get customerCode => $composableBuilder(
+    column: $table.customerCode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -18475,6 +18636,11 @@ class $$SalesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get customerCode => $composableBuilder(
+    column: $table.customerCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<double> get paidUsd => $composableBuilder(
     column: $table.paidUsd,
     builder: (column) => ColumnOrderings(column),
@@ -18614,6 +18780,11 @@ class $$SalesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get customerCode => $composableBuilder(
+    column: $table.customerCode,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<double> get paidUsd =>
       $composableBuilder(column: $table.paidUsd, builder: (column) => column);
 
@@ -18705,6 +18876,7 @@ class $$SalesTableTableManager
                 Value<int> debtAmount = const Value.absent(),
                 Value<String> customerId = const Value.absent(),
                 Value<String> customerName = const Value.absent(),
+                Value<String> customerCode = const Value.absent(),
                 Value<double> paidUsd = const Value.absent(),
                 Value<int> usdRate = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -18740,6 +18912,7 @@ class $$SalesTableTableManager
                 debtAmount: debtAmount,
                 customerId: customerId,
                 customerName: customerName,
+                customerCode: customerCode,
                 paidUsd: paidUsd,
                 usdRate: usdRate,
                 rowid: rowid,
@@ -18777,6 +18950,7 @@ class $$SalesTableTableManager
                 Value<int> debtAmount = const Value.absent(),
                 Value<String> customerId = const Value.absent(),
                 Value<String> customerName = const Value.absent(),
+                Value<String> customerCode = const Value.absent(),
                 Value<double> paidUsd = const Value.absent(),
                 Value<int> usdRate = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -18812,6 +18986,7 @@ class $$SalesTableTableManager
                 debtAmount: debtAmount,
                 customerId: customerId,
                 customerName: customerName,
+                customerCode: customerCode,
                 paidUsd: paidUsd,
                 usdRate: usdRate,
                 rowid: rowid,
@@ -22622,6 +22797,8 @@ typedef $$CustomersTableCreateCompanionBuilder = CustomersCompanion Function({
   Value<String> note,
   Value<bool> isActive,
   Value<String> currency,
+  Value<String> cardCode,
+  Value<double> discountPercent,
   Value<int> rowid,
 });
 typedef $$CustomersTableUpdateCompanionBuilder = CustomersCompanion Function({
@@ -22638,6 +22815,8 @@ typedef $$CustomersTableUpdateCompanionBuilder = CustomersCompanion Function({
   Value<String> note,
   Value<bool> isActive,
   Value<String> currency,
+  Value<String> cardCode,
+  Value<double> discountPercent,
   Value<int> rowid,
 });
 
@@ -22712,6 +22891,16 @@ class $$CustomersTableFilterComposer
 
   ColumnFilters<String> get currency => $composableBuilder(
     column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cardCode => $composableBuilder(
+    column: $table.cardCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get discountPercent => $composableBuilder(
+    column: $table.discountPercent,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -22789,6 +22978,16 @@ class $$CustomersTableOrderingComposer
     column: $table.currency,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get cardCode => $composableBuilder(
+    column: $table.cardCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get discountPercent => $composableBuilder(
+    column: $table.discountPercent,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CustomersTableAnnotationComposer
@@ -22838,6 +23037,14 @@ class $$CustomersTableAnnotationComposer
 
   GeneratedColumn<String> get currency =>
       $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get cardCode =>
+      $composableBuilder(column: $table.cardCode, builder: (column) => column);
+
+  GeneratedColumn<double> get discountPercent => $composableBuilder(
+    column: $table.discountPercent,
+    builder: (column) => column,
+  );
 }
 
 class $$CustomersTableTableManager
@@ -22881,6 +23088,8 @@ class $$CustomersTableTableManager
                 Value<String> note = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<String> currency = const Value.absent(),
+                Value<String> cardCode = const Value.absent(),
+                Value<double> discountPercent = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CustomersCompanion(
                 createdAt: createdAt,
@@ -22896,6 +23105,8 @@ class $$CustomersTableTableManager
                 note: note,
                 isActive: isActive,
                 currency: currency,
+                cardCode: cardCode,
+                discountPercent: discountPercent,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -22913,6 +23124,8 @@ class $$CustomersTableTableManager
                 Value<String> note = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<String> currency = const Value.absent(),
+                Value<String> cardCode = const Value.absent(),
+                Value<double> discountPercent = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CustomersCompanion.insert(
                 createdAt: createdAt,
@@ -22928,6 +23141,8 @@ class $$CustomersTableTableManager
                 note: note,
                 isActive: isActive,
                 currency: currency,
+                cardCode: cardCode,
+                discountPercent: discountPercent,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

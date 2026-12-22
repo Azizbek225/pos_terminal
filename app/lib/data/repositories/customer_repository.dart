@@ -78,6 +78,23 @@ class CustomerRepository {
   Stream<Customer?> watchCustomer(String id) =>
       (db.select(db.customers)..where((c) => c.id.equals(id))).watchSingleOrNull();
 
+  Future<Customer?> byId(String id) =>
+      (db.select(db.customers)..where((c) => c.id.equals(id) & c.isDeleted.equals(false))).getSingleOrNull();
+
+  /// Mijozni ID raqami (brelok shtrix-kodi) bo'yicha topish.
+  Future<Customer?> findByCode(String code) {
+    final c = code.trim();
+    if (c.isEmpty) return Future.value();
+    final q = db.select(db.customers)
+      ..where((t) => t.isDeleted.equals(false) & t.isActive.equals(true) & t.cardCode.upper().equals(c.toUpperCase()))
+      ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
+      ..limit(1);
+    return q.getSingleOrNull();
+  }
+
+  /// [cardCode] va [discountPercent] null — o'zgarmaydi. Kassir berishi mumkin
+  /// bo'lgandan ([kCashierMaxDiscountPercent]) yuqori skidkani faqat Admin
+  /// belgilaydi ([byAdmin]).
   Future<Customer> save({
     String? id,
     required String name,
@@ -85,11 +102,24 @@ class CustomerRepository {
     String address = '',
     String note = '',
     String? currency,
+    String? cardCode,
+    double? discountPercent,
+    bool byAdmin = false,
   }) async {
     final n = name.trim();
     if (n.isEmpty) throw CustomerException('Mijoz ismini kiriting');
+    final old = id == null ? null : await (db.select(db.customers)..where((c) => c.id.equals(id))).getSingleOrNull();
+    final code = cardCode?.trim();
+    if (code != null && code.isNotEmpty) await _checkCode(code, id);
+    if (discountPercent != null) {
+      if (discountPercent < 0 || discountPercent > kAbsoluteMaxDiscountPercent) {
+        throw CustomerException("Skidka 0 dan 100% gacha bo'lishi kerak");
+      }
+      if (discountPercent > kCashierMaxDiscountPercent && !byAdmin && discountPercent != old?.discountPercent) {
+        throw CustomerException('20% dan yuqori skidkani faqat Admin belgilaydi');
+      }
+    }
     if (id != null && currency != null) {
-      final old = await (db.select(db.customers)..where((c) => c.id.equals(id))).getSingleOrNull();
       if (old != null && old.currency != currency && await hasEntries(id)) {
         throw CustomerException("Daftarida yozuv bor mijozning valyutasini o'zgartirib bo'lmaydi");
       }
@@ -105,6 +135,8 @@ class CustomerRepository {
             address: Value(address.trim()),
             note: Value(note.trim()),
             currency: Value(currency ?? Currency.uzs.code),
+            cardCode: Value(code ?? ''),
+            discountPercent: Value(discountPercent ?? 0),
             createdAt: now,
             updatedAt: now,
             deviceId: Value(dev),
@@ -117,12 +149,32 @@ class CustomerRepository {
         address: Value(address.trim()),
         note: Value(note.trim()),
         currency: currency == null ? const Value.absent() : Value(currency),
+        cardCode: Value.absentIfNull(code),
+        discountPercent: Value.absentIfNull(discountPercent),
         updatedAt: Value(now),
         deviceId: Value(dev),
         dirty: const Value(true),
       ));
     }
     return (await (db.select(db.customers)..where((c) => c.id.equals(cid))).getSingle());
+  }
+
+  /// Kod boshqa mijozda yoki tovarda bo'lmasligi kerak: skanerda adashmaslik uchun.
+  Future<void> _checkCode(String code, String? id) async {
+    final other = await (db.select(db.customers)
+          ..where((c) =>
+              c.isDeleted.equals(false) &
+              c.cardCode.upper().equals(code.toUpperCase()) &
+              (id == null ? const Constant(true) : c.id.equals(id).not()))
+          ..limit(1))
+        .getSingleOrNull();
+    if (other != null) throw CustomerException('Bu ID raqam boshqa mijozga berilgan: ${other.name}');
+    final product = await (db.select(db.products)
+          ..where((p) =>
+              p.isDeleted.equals(false) & (p.barcode.equals(code) | p.barcode2.equals(code) | p.sku.equals(code)))
+          ..limit(1))
+        .getSingleOrNull();
+    if (product != null) throw CustomerException('Bu kod tovarga tegishli: ${product.name}');
   }
 
   /// O'chirish (faqat qarzi bo'lmasa).

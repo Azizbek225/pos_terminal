@@ -17,12 +17,16 @@ import '../../../state/providers.dart';
 ///   topilgan tovar darhol savatga qo'shiladi.
 /// * Qo'lda yozilganda — natijalar ro'yxati chiqadi (strelkalar + Enter bilan tanlanadi).
 class ProductSearchField extends ConsumerStatefulWidget {
-  const ProductSearchField({super.key, required this.onPicked, this.focusNode, this.hint, this.onNotFound});
+  const ProductSearchField({super.key, required this.onPicked, this.focusNode, this.hint, this.onNotFound, this.onOtherCode});
 
   final void Function(Product p) onPicked;
 
   /// Kod topilmaganda (masalan, kirimda yangi tovar yaratish uchun).
   final void Function(String code)? onNotFound;
+
+  /// Kod tovarniki bo'lmasa — boshqa narsami (savdoda: mijoz breloki)?
+  /// true — kod qayta ishlandi.
+  final Future<bool> Function(String code)? onOtherCode;
   final FocusNode? focusNode;
   final String? hint;
 
@@ -101,6 +105,7 @@ class ProductSearchFieldState extends ConsumerState<ProductSearchField> {
   /// Kod bo'yicha qidirish (skaner yoki kamera). Topilmasa — xabar.
   Future<bool> handleCode(String code) async {
     var p = await ref.read(productRepoProvider).findByBarcode(code);
+    if (p == null && await widget.onOtherCode?.call(code) == true) return true;
     if (p == null) {
       // Kod boshqa maydonda (masalan, artikul qismi) bo'lsa — yagona moslik.
       final r = await ref.read(productRepoProvider).search(code.trim(), limit: 2);
@@ -180,6 +185,10 @@ class ProductSearchFieldState extends ConsumerState<ProductSearchField> {
             final p = await ref.read(productRepoProvider).findByBarcode(text);
             if (p != null) {
               widget.onPicked(p);
+              _clear();
+              return;
+            }
+            if (await widget.onOtherCode?.call(text) == true) {
               _clear();
               return;
             }

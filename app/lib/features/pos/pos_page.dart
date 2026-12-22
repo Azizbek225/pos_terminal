@@ -55,6 +55,15 @@ class _PosPageState extends ConsumerState<PosPage> with SingleTickerProviderStat
     }
   }
 
+  /// Savdoda mijoz breloki skanerlandi: mijoz va uning skidkasi savatga.
+  Future<bool> _onCustomerCode(String code) async {
+    final c = await findScannedCustomer(ref, code);
+    if (c == null || !mounted) return false;
+    ref.read(cartProvider.notifier).setCustomer(c);
+    SystemSound.play(SystemSoundType.click);
+    return true;
+  }
+
   Future<void> _onScanned(String code) async {
     final ok = await _searchKey.currentState?.handleCode(code);
     if (ok != true) SystemSound.play(SystemSoundType.alert);
@@ -62,7 +71,7 @@ class _PosPageState extends ConsumerState<PosPage> with SingleTickerProviderStat
 
   Future<void> _pay({bool quickCash = false}) async {
     if (_paying) return;
-    final cart = ref.read(cartProvider);
+    var cart = ref.read(cartProvider);
     if (cart.isEmpty) {
       showMessage(context, "Savat bo'sh");
       return;
@@ -74,7 +83,10 @@ class _PosPageState extends ConsumerState<PosPage> with SingleTickerProviderStat
     if (quickCash) {
       result = PaymentResult(PaymentInput(cash: cart.total, usdRate: ref.read(usdRateProvider)), autoPrint);
     } else {
-      result = await showPaymentDialog(context, total: cart.total, printDefault: autoPrint);
+      result = await showPaymentDialog(context, printDefault: autoPrint);
+      if (!mounted) return;
+      // Oynada mijoz yoki skidka o'zgargan bo'lishi mumkin.
+      cart = ref.read(cartProvider);
     }
     if (result == null || !mounted) return;
 
@@ -134,7 +146,7 @@ class _PosPageState extends ConsumerState<PosPage> with SingleTickerProviderStat
     );
   }
 
-  Widget _search() => ProductSearchField(key: _searchKey, focusNode: _searchFocus, onPicked: _add);
+  Widget _search() => ProductSearchField(key: _searchKey, focusNode: _searchFocus, onPicked: _add, onOtherCode: _onCustomerCode);
 
   Widget _wide() {
     return Padding(
@@ -239,6 +251,26 @@ class _TotalsBar extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (cart.customerName.isNotEmpty)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.person, size: 18),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                'Mijoz: ${cart.customerName}'
+                '${(cart.customer?.discountPercent ?? 0) > 0 ? ' · skidka ${Fmt.percent(cart.customer!.discountPercent)}' : ''}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Mijozni olib tashlash',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.close, size: 18),
+              onPressed: () => ref.read(cartProvider.notifier).setCustomer(null),
+            ),
+          ]),
         Text(
           'Tovarlar: ${Fmt.qty(cart.itemCount)}  ·  Summa: ${Fmt.money(cart.subtotal)}',
           style: theme.textTheme.bodyMedium,

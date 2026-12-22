@@ -31,9 +31,11 @@ class _CustomerDebtsTabState extends ConsumerState<CustomerDebtsTab> {
     final all = async.value ?? const <CustomerBalance>[];
     final q = _q.trim().toLowerCase();
     final list = all.where((b) {
-      if (_filter == _Filter.debt && b.debt == 0) return false;
-      if (q.isEmpty) return true;
-      return b.customer.name.toLowerCase().contains(q) || b.customer.phone.contains(q);
+      // Qidiruvda qarzi yo'q doimiy mijozlar ham topilsin.
+      if (q.isEmpty) return _filter == _Filter.all || b.debt != 0;
+      return b.customer.name.toLowerCase().contains(q) ||
+          b.customer.phone.contains(q) ||
+          b.customer.cardCode.toLowerCase().contains(q);
     }).toList();
     final narrow = MediaQuery.sizeOf(context).width < 600;
     final scheme = Theme.of(context).colorScheme;
@@ -88,7 +90,7 @@ class _CustomerDebtsTabState extends ConsumerState<CustomerDebtsTab> {
               child: TextField(
                 decoration: const InputDecoration(
                   prefixIcon: Icon(Icons.search),
-                  hintText: 'Mijoz ismi yoki telefon',
+                  hintText: 'Mijoz ismi, telefon yoki ID',
                   isDense: true,
                 ),
                 onChanged: (v) => setState(() => _q = v),
@@ -114,7 +116,7 @@ class _CustomerDebtsTabState extends ConsumerState<CustomerDebtsTab> {
                   icon: Icons.people_alt_outlined,
                   text: all.isEmpty
                       ? "Hali mijoz yo'q.\n\"Yangi mijoz\" tugmasi yoki savdoda \"Nasiya\" to'lovi orqali qo'shing."
-                      : (_filter == _Filter.debt ? "Qarzdor mijoz yo'q" : 'Topilmadi'),
+                      : (_filter == _Filter.debt && q.isEmpty ? "Qarzdor mijoz yo'q" : 'Topilmadi'),
                 )
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(12, 4, 12, 88),
@@ -144,6 +146,8 @@ class _CustomerTile extends StatelessWidget {
     final c = balance.customer;
     final theme = Theme.of(context);
     final info = [
+      if (c.cardCode.isNotEmpty) 'ID: ${c.cardCode}',
+      if (c.discountPercent > 0) 'skidka ${Fmt.percent(c.discountPercent)}',
       if (c.phone.isNotEmpty) c.phone,
       if (balance.saleCount > 0) '${balance.saleCount} ta nasiya',
       if (balance.lastAt != null) 'oxirgi: ${Fmt.dateMs(balance.lastAt!)}',
@@ -224,6 +228,10 @@ class CustomerDetailPage extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (customer.cardCode.isNotEmpty)
+                Text('ID raqam: ${customer.cardCode}', style: theme.textTheme.bodyLarge),
+              if (customer.discountPercent > 0)
+                Text('Doimiy skidka: ${Fmt.percent(customer.discountPercent)}', style: theme.textTheme.bodyLarge),
               if (customer.phone.isNotEmpty) Text(customer.phone, style: theme.textTheme.bodyLarge),
               if (customer.address.isNotEmpty) Text(customer.address),
               if (customer.note.isNotEmpty) Text(customer.note, style: theme.textTheme.bodySmall),

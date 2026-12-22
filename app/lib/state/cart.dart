@@ -26,7 +26,22 @@ class CartState {
     this.discountType = DiscountType.none,
     this.discountValue = 0,
     this.discountApprovedBy,
+    this.customer,
+    this.customerText = '',
+    this.discountFromCustomer = false,
   });
+
+  /// Doimiy mijoz (bazadan: brelok, ID raqam yoki ism bo'yicha topilgan).
+  final Customer? customer;
+
+  /// Bazada yo'q mijozning qo'lda yozilgan ism familiyasi — faqat chek uchun.
+  final String customerText;
+
+  /// Joriy chegirma mijozning doimiy skidkasidan kelganmi (qo'lda emas).
+  final bool discountFromCustomer;
+
+  /// Chekda chiqadigan ism familiya.
+  String get customerName => customer?.name ?? customerText.trim();
 
   final List<CartLine> lines;
   final DiscountType discountType;
@@ -91,12 +106,18 @@ class CartState {
     DiscountType? discountType,
     double? discountValue,
     User? Function()? discountApprovedBy,
+    Customer? Function()? customer,
+    String? customerText,
+    bool? discountFromCustomer,
   }) =>
       CartState(
         lines: lines ?? this.lines,
         discountType: discountType ?? this.discountType,
         discountValue: discountValue ?? this.discountValue,
         discountApprovedBy: discountApprovedBy != null ? discountApprovedBy() : this.discountApprovedBy,
+        customer: customer != null ? customer() : this.customer,
+        customerText: customerText ?? this.customerText,
+        discountFromCustomer: discountFromCustomer ?? this.discountFromCustomer,
       );
 }
 

@@ -417,6 +417,7 @@ def sale(body: SaleBody, user: UserDep, session: SessionDep) -> dict:
             "status": "completed", "refunded_at": None, "refunded_by": None, "note": body.note.strip(),
             "branch_id": body.branch_id, "debt_amount": body.debt,
             "customer_id": customer["id"] if customer else "", "customer_name": (customer or {}).get("name") or "",
+            "customer_code": (customer or {}).get("card_code") or "",
             **_base(now),
         }
         records: list[tuple[str, dict]] = [("sales", sale_row)]
@@ -464,6 +465,7 @@ def _sale_out(s: dict, items: list[dict]) -> dict:
         "change": int(_num(s.get("change_amount"))),
         "debt": int(_num(s.get("debt_amount"))),
         "customer": s.get("customer_name") or "",
+        "customer_code": s.get("customer_code") or "",
         "status": s.get("status") or "",
         "items": [
             {

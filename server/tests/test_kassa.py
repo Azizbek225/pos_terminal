@@ -97,6 +97,18 @@ def test_debt_sale_refund_and_payment(client):
     assert {a["action"] for a in pulled(client, "audit_log")} >= {"refund", "customer_payment", "customer_saved", "login"}
 
 
+def test_regular_customer_code_on_receipt(client):
+    """Ilovada kiritilgan mijoz ID raqami web kassa chekida ham chiqadi."""
+    seed(client)
+    push(client, [{"entity": "customers", "id": "brelok1", "updated_at": 5, "data": {
+        "id": "brelok1", "name": "Anvar Karimov", "card_code": "20001", "discount_percent": 5, "updated_at": 5,
+        "created_at": 5, "is_deleted": 0}}])
+    kassa_login(client)
+    s = client.post("/api/kassa/sale", json={
+        "branch_id": A, "lines": [{"product_id": "p1", "qty": 1}], "debt": 20000, "customer_id": "brelok1"}).json()
+    assert (s["customer"], s["customer_code"]) == ("Anvar Karimov", "20001")
+
+
 def test_stock_in_and_products(client):
     seed(client)
     kassa_login(client, "kassir")

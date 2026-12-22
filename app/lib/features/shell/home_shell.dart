@@ -105,7 +105,16 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   Future<void> _scanToCart(String code, List<_Dest> dests) async {
     final p = await ref.read(productRepoProvider).findByBarcode(code);
+    final customer = p == null ? await findScannedCustomer(ref, code) : null;
     if (!mounted) return;
+    if (customer != null) {
+      ref.read(cartProvider.notifier).setCustomer(customer);
+      SystemSound.play(SystemSoundType.click);
+      final i = dests.indexWhere((d) => d.label == 'Savdo');
+      if (i >= 0) setState(() => _index = i);
+      showMessage(context, 'Mijoz tanlandi: ${customer.name}');
+      return;
+    }
     if (p == null) {
       SystemSound.play(SystemSoundType.alert);
       showMessage(context, 'Tovar topilmadi: $code', error: true);
