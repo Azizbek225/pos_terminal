@@ -289,18 +289,50 @@ class CartNotifier extends Notifier<CartState> {
 
   void remove(String productId) {
     state = state.copyWith(lines: state.lines.where((l) => l.product.id != productId).toList());
-    if (state.lines.isEmpty) clearDiscount();
+    if (state.lines.isEmpty) {
+      clearDiscount();
+      _applyCustomerDiscount();
+    }
+  }
+
+  /// Doimiy mijozni tanlash (null — olib tashlash). Mijozning skidkasi o'zi
+  /// qo'llanadi; qo'lda kattaroq chegirma berilgan bo'lsa — o'sha qoladi
+  /// (chegirmalar qo'shilmaydi).
+  void setCustomer(Customer? c) {
+    if (state.discountFromCustomer) clearDiscount();
+    state = state.copyWith(customer: () => c, customerText: '');
+    _applyCustomerDiscount();
+  }
+
+  /// Bazada yo'q mijozning ismi (faqat chekda chiqadi).
+  void setCustomerText(String name) => state = state.copyWith(customerText: name);
+
+  void _applyCustomerDiscount() {
+    final pct = state.customer?.discountPercent ?? 0;
+    if (pct <= 0 || pct <= state.discountPercentEquivalent) return;
+    state = state.copyWith(
+      discountType: DiscountType.percent,
+      discountValue: pct,
+      discountApprovedBy: () => null,
+      discountFromCustomer: true,
+    );
   }
 
   void setDiscount(DiscountType type, double value, {User? approvedBy}) {
-    state = state.copyWith(discountType: type, discountValue: value, discountApprovedBy: () => approvedBy);
+    state = state.copyWith(
+        discountType: type, discountValue: value, discountApprovedBy: () => approvedBy, discountFromCustomer: false);
   }
 
-  void clearDiscount() =>
-      state = state.copyWith(discountType: DiscountType.none, discountValue: 0, discountApprovedBy: () => null);
+  void clearDiscount() => state = state.copyWith(
+      discountType: DiscountType.none, discountValue: 0, discountApprovedBy: () => null, discountFromCustomer: false);
 
   void clear() => state = const CartState();
 }
+
+/// Savdoda skanerlangan kod mijoz breloki bo'lsa — mijoz. Juda qisqa raqamlar
+/// (tovar qidiruvi bilan adashmasligi uchun) faqat to'lov oynasida qidiriladi.
+Future<Customer?> findScannedCustomer(WidgetRef ref, String code) async =>
+    code.trim().length < 4 ? null : ref.read(customerRepoProvider).findByCode(code);
 
 final cartProvider = NotifierProvider<CartNotifier, CartState>(CartNotifier.new);
 

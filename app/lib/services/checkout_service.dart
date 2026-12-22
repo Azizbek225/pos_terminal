@@ -57,9 +57,17 @@ class CheckoutService {
   /// Chegirma qoidalarini tekshirish:
   /// * Kassir/Omborchi — maksimal 20%.
   /// * 20% dan yuqori — faqat Admin (o'zi yoki tasdiqlovchi Admin).
-  void validateDiscount(CartState cart, User cashier) => validateDiscountIn(cart, cashier, stock.branch.id);
+  /// * Doimiy mijozning bazadagi skidkasi ([customerPercent]) — tasdiqsiz: uni
+  ///   Admin oldindan belgilagan.
+  void validateDiscount(CartState cart, User cashier, {double customerPercent = 0}) =>
+      validateDiscountIn(cart, cashier, stock.branch.id, customerPercent: customerPercent);
 
-  static void validateDiscountIn(CartState cart, User cashier, String branchId) {
+  static void validateDiscountIn(CartState cart, User cashier, String branchId, {double customerPercent = 0}) {
+    if (cart.discountFromCustomer &&
+        cart.discountType == DiscountType.percent &&
+        cart.discountValue <= customerPercent) {
+      return;
+    }
     final pct = cart.discountPercentEquivalent;
     if (pct > kAbsoluteMaxDiscountPercent) {
       throw CheckoutException("Chegirma 100% dan oshmasligi kerak");
@@ -81,7 +89,11 @@ class CheckoutService {
   }) async {
     if (cart.isEmpty) throw CheckoutException("Savat bo'sh");
     if (cart.lines.any((l) => l.qty <= 0)) throw CheckoutException("Miqdor 0 dan katta bo'lishi kerak");
-    validateDiscount(cart, cashier);
+    final regular = cart.customer == null
+        ? null
+        : await (db.select(db.customers)..where((c) => c.id.equals(cart.customer!.id) & c.isDeleted.equals(false)))
+            .getSingleOrNull();
+    validateDiscount(cart, cashier, customerPercent: regular?.discountPercent ?? 0);
 
     final total = cart.total;
     if (payment.card + payment.transfer > total) {
@@ -144,8 +156,13 @@ class CheckoutService {
         dirty: true,
         branchId: stock.branch.id,
         debtAmount: payment.debt,
-        customerId: payment.customerId,
-        customerName: payment.customerName,
+        customerId: payment.debt > 0 ? payment.customerId : cart.customer?.id ?? payment.customerId,
+        customerName: payment.debt > 0 && payment.customerName.isNotEmpty
+            ? payment.customerName
+            : cart.customerName.isNotEmpty
+                ? cart.customerName
+                : payment.customerName,
+        customerCode: (payment.debt > 0 ? customer?.cardCode : cart.customer?.cardCode) ?? '',
         paidUsd: payment.usd,
         usdRate: payment.usdRate,
       );

@@ -72,6 +72,8 @@ class ReceiptLayout {
     lines.add(RLine(_lr('Chek:', sale.receiptNo, width)));
     lines.add(RLine(_lr('Sana:', Fmt.dateTimeMs(sale.createdAt), width)));
     lines.add(RLine(_lr('Kassir:', sale.cashierName, width)));
+    if (sale.customerName.isNotEmpty) lines.addAll(_customer('Mijoz:', sale.customerName, width));
+    if (sale.customerCode.isNotEmpty) lines.addAll(_customer('Mijoz ID:', sale.customerCode, width));
     lines.add(RLine.separator);
 
     for (var i = 0; i < s.items.length; i++) {
@@ -109,7 +111,6 @@ class ReceiptLayout {
     if (sale.paidTransfer > 0) lines.add(RLine(_lr("O'tkazma:", Fmt.money(sale.paidTransfer), width)));
     if (sale.debtAmount > 0) {
       lines.add(RLine(_lr('Nasiyaga (qarz):', Fmt.money(sale.debtAmount), width), bold: true));
-      if (sale.customerName.isNotEmpty) lines.add(RLine(_lr('Mijoz:', sale.customerName, width)));
     }
     if (sale.changeAmount > 0) lines.add(RLine(_lr('Qaytim:', Fmt.money(sale.changeAmount), width), bold: true));
     lines.add(RLine(_lr('Tovarlar soni:', Fmt.qty(sale.itemCount), width)));
@@ -117,6 +118,12 @@ class ReceiptLayout {
     lines.add(RLine(store.footer.isEmpty ? 'Xaridingiz uchun rahmat!' : store.footer, align: RAlign.center));
     return lines;
   }
+
+  /// Mijoz qatori: ism to'liq chiqadi, sig'masa keyingi qatorlarga o'tadi.
+  static List<RLine> _customer(String label, String value, int width) =>
+      label.length + 1 + value.length <= width
+          ? [RLine(_lr(label, value, width), bold: true)]
+          : [for (final part in _wrap('$label $value', width)) RLine(part, bold: true)];
 
   /// Chap va o'ng matnni bitta qatorga joylash.
   static String _lr(String l, String r, int width) {

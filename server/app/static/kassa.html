@@ -553,6 +553,8 @@ function receiptHtml(s) {
     <div class="c">Chek ${esc(s.receipt_no)}</div>
     <div class="c">${d.toLocaleDateString("ru-RU")} ${d.toLocaleTimeString("ru-RU", {hour: "2-digit", minute: "2-digit"})}</div>
     <div>Kassir: ${esc(s.cashier)}</div>
+    ${s.customer ? `<div class="b">Mijoz: ${esc(s.customer)}</div>` : ""}
+    ${s.customer_code ? `<div class="b">Mijoz ID: ${esc(s.customer_code)}</div>` : ""}
     ${s.status === "refunded" ? `<div class="c b">*** QAYTARILGAN ***</div>` : ""}
     <hr>
     ${s.items.map(i => `<div>${esc(i.name)}</div>${r(`${qtyFmt(i.qty)} ${esc(i.unit)} × ${money(i.price)}`, money(i.qty * i.price))}`).join("")}
@@ -562,7 +564,7 @@ function receiptHtml(s) {
     ${s.paid_cash ? r("Naqd", money(s.paid_cash)) : ""}
     ${s.paid_card ? r("Karta", money(s.paid_card)) : ""}
     ${s.paid_transfer ? r("O'tkazma", money(s.paid_transfer)) : ""}
-    ${s.debt ? r("Nasiya", money(s.debt)) + `<div>Mijoz: ${esc(s.customer)}</div>` : ""}
+    ${s.debt ? r("Nasiya", money(s.debt)) : ""}
     ${s.change ? r("Qaytim", money(s.change)) : ""}
     <hr><div class="c">Xaridingiz uchun rahmat!</div>
   </div>`;

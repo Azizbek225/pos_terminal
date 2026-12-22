@@ -498,6 +498,15 @@ hisobdan chiqarish va firmaga qaytarish, inventarizatsiya, savdo va qaytarilgan 
 to'lovlar, xodim va filial o'zgarishlari — kim va qachon qilgani bilan. Yuqorida kunlik yig'indi raqamlar,
 pastda to'liq ro'yxat (turi bo'yicha filtrlash mumkin). Monitoring sahifasida bugungi oxirgi o'zgarishlar ham chiqadi.
 
+### 8.8. Doimiy mijoz breloki va skidka
+
+1. **Qarzlar → Mijozlar → Yangi mijoz**: ism familiya, ID raqam (brelokni skanerlang yoki raqamni
+   qo'lda yozing) va doimiy skidka foizi. 20% dan yuqori skidkani faqat Admin belgilaydi.
+2. **To'lov oynasida (F12)** brelokni skanerlang: kursor qaysi maydonda bo'lsa ham mijoz topiladi va
+   skidkasi qo'llanadi. Brelok bo'lmasa ID raqam yoki ismni yozib tanlang.
+3. Bazada yo'q mijozning ismini shunchaki yozib qo'yish ham mumkin: u faqat chekda chiqadi.
+4. Barcha kassalarni yangi versiyaga o'tkazing: eski versiya ID raqam va skidkani bilmaydi.
+
 ---
 
 ## 9. Birinchi ishga tushirish

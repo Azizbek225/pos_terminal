@@ -151,7 +151,8 @@ class ReceiptPdf {
       ),
       pw.SizedBox(height: 2),
       pw.Text('Kassir: ${sale.cashierName}', style: pw.TextStyle(fontSize: base)),
-      if (sale.customerName.isNotEmpty) pw.Text('Mijoz: ${sale.customerName}', style: pw.TextStyle(fontSize: base)),
+      for (final (k, v, _) in _customer(s))
+        pw.Text('$k $v', style: pw.TextStyle(fontSize: base, fontWeight: pw.FontWeight.bold)),
       for (final m in marks)
         pw.Padding(
           padding: const pw.EdgeInsets.only(top: 4),
@@ -251,6 +252,7 @@ class ReceiptPdf {
         _kv(('Chek:', sale.receiptNo, false), base),
         _kv(('Sana:', Fmt.dateTimeMs(sale.createdAt), false), base),
         _kv(('Kassir:', sale.cashierName, false), base),
+        for (final r in _customer(s)) _kv(r, base),
         divider,
         for (var i = 0; i < s.items.length; i++) ...[
           pw.Text('${i + 1}. ${s.items[i].productName}', style: pw.TextStyle(fontSize: base)),
@@ -289,6 +291,11 @@ class ReceiptPdf {
         if (s.sale.status == SaleStatus.refunded.code) '*** QAYTARILGAN ***',
       ];
 
+  static List<(String, String, bool)> _customer(SaleWithItems s) => [
+        if (s.sale.customerName.isNotEmpty) ('Mijoz:', s.sale.customerName, true),
+        if (s.sale.customerCode.isNotEmpty) ('Mijoz ID:', s.sale.customerCode, true),
+      ];
+
   /// (nom, qiymat, qalin)
   static List<(String, String, bool)> _totals(SaleWithItems s, StoreInfo store) {
     final sale = s.sale;
@@ -318,7 +325,6 @@ class ReceiptPdf {
       if (sale.paidCard > 0) ('Karta:', Fmt.money(sale.paidCard), false),
       if (sale.paidTransfer > 0) ("O'tkazma:", Fmt.money(sale.paidTransfer), false),
       if (sale.debtAmount > 0) ('Nasiyaga (qarz):', Fmt.money(sale.debtAmount), true),
-      if (sale.debtAmount > 0 && sale.customerName.isNotEmpty) ('Mijoz:', sale.customerName, false),
       if (sale.changeAmount > 0) ('Qaytim:', Fmt.money(sale.changeAmount), true),
       ('Tovarlar soni:', Fmt.qty(sale.itemCount), false),
     ];
@@ -337,7 +343,11 @@ class ReceiptPdf {
         children: [
           pw.Expanded(child: pw.Text(r.$1, style: style)),
           pw.SizedBox(width: 6),
-          pw.Text(r.$2, style: style, textAlign: pw.TextAlign.right),
+          // Uzun ism (mijoz) tor lentada ham sig'sin.
+          if (r.$1 == 'Mijoz:')
+            pw.Expanded(flex: 4, child: pw.Text(r.$2, style: style, textAlign: pw.TextAlign.right))
+          else
+            pw.Text(r.$2, style: style, textAlign: pw.TextAlign.right),
         ],
       ),
     );

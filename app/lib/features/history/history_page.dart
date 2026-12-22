@@ -180,6 +180,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage> {
                             ),
                             title: Text('${s.receiptNo}  ·  ${Fmt.dateTimeMs(s.createdAt)}'),
                             subtitle: Text(
+                              '${s.customerName.isEmpty ? '' : 'Mijoz: ${s.customerName} · '}'
                               '${s.cashierName} · ${PaymentType.fromCode(s.paymentType).label} · ${Fmt.qty(s.itemCount)} ta tovar'
                               '${s.discountAmount > 0 ? ' · chegirma ${Fmt.money(s.discountAmount)}' : ''}'
                               '${refunded ? ' · QAYTARILGAN (${s.refundedBy ?? ''})' : ''}',

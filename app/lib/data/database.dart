@@ -186,6 +186,9 @@ class Sales extends Table with SyncColumns {
   TextColumn get customerId => text().withDefault(const Constant(''))();
   TextColumn get customerName => text().withDefault(const Constant(''))();
 
+  /// Doimiy mijozning ID raqami (brelok kodi) — chekda chiqadi.
+  TextColumn get customerCode => text().withDefault(const Constant(''))();
+
   /// Dollar bilan to'langan naqd (dollarda) va savdo paytidagi kurs (so'm/$).
   /// `paidUsd * usdRate` so'm to'lovga qo'shiladi.
   RealColumn get paidUsd => real().withDefault(const Constant(0))();
@@ -371,7 +374,7 @@ class SupplierPayments extends Table with SyncColumns {
   Set<Column> get primaryKey => {id};
 }
 
-/// Mijozlar (nasiyaga oluvchilar). Barcha filiallarda umumiy.
+/// Mijozlar (doimiy mijozlar va nasiyaga oluvchilar). Barcha filiallarda umumiy.
 class Customers extends Table with SyncColumns {
   TextColumn get id => text()();
   TextColumn get name => text()();
@@ -382,6 +385,12 @@ class Customers extends Table with SyncColumns {
 
   /// Qarz valyutasi: UZS yoki USD. USD bo'lsa daftardagi summalar SENTDA.
   TextColumn get currency => text().withDefault(const Constant('UZS'))();
+
+  /// Mijoz ID raqami: brelokdagi shtrix-kod yoki qo'lda berilgan raqam.
+  TextColumn get cardCode => text().withDefault(const Constant(''))();
+
+  /// Doimiy skidka (%), savdoda mijoz tanlanganda o'zi qo'llanadi.
+  RealColumn get discountPercent => real().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -461,7 +470,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// Baza fayli ilovaning shaxsiy papkasida saqlanadi (Hujjatlar papkasida emas —
   /// foydalanuvchi tasodifan o'chirib yubormasligi va bulutli sinxronlash
@@ -533,6 +542,14 @@ class AppDatabase extends _$AppDatabase {
           ]) {
             if (!await _columnExists(t.actualTableName, c.name)) await m.addColumn(t, c);
           }
+          // v8: doimiy mijoz ID raqami (brelok) va skidkasi.
+          for (final (t, c) in <(TableInfo, GeneratedColumn)>[
+            (customers, customers.cardCode),
+            (customers, customers.discountPercent),
+            (sales, sales.customerCode),
+          ]) {
+            if (!await _columnExists(t.actualTableName, c.name)) await m.addColumn(t, c);
+          }
           // v6: sinxronlash uchun "yuborilmagan" yozuvlar indeksi (_createIndexes).
           await _createIndexes();
         },
@@ -581,6 +598,7 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX IF NOT EXISTS idx_supplier_payments_supplier ON supplier_payments(supplier_id, paid_at)',
       'CREATE INDEX IF NOT EXISTS idx_sales_branch ON sales(branch_id, created_at)',
       'CREATE INDEX IF NOT EXISTS idx_customer_debts_customer ON customer_debts(customer_id, created_at)',
+      'CREATE INDEX IF NOT EXISTS idx_customers_card ON customers(card_code)',
       'CREATE INDEX IF NOT EXISTS idx_movements_branch ON stock_movements(branch_id, product_id)',
       'CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_log(created_at)',
       'CREATE INDEX IF NOT EXISTS idx_currency_rates_created ON currency_rates(currency, created_at)',
