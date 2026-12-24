@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../core/branch.dart';
 import '../core/constants.dart';
 import '../core/currency.dart';
+import '../core/formatters.dart';
 import '../core/security.dart';
 import '../data/database.dart';
 import '../data/repositories/customer_repository.dart';
@@ -59,25 +60,27 @@ class CheckoutService {
   /// * 20% dan yuqori — faqat Admin (o'zi yoki tasdiqlovchi Admin).
   /// * Doimiy mijozning bazadagi skidkasi ([customerPercent]) — tasdiqsiz: uni
   ///   Admin oldindan belgilagan.
+  /// * Savatda qo'lda tushirilgan narx ham shu 20% ga kiradi.
   void validateDiscount(CartState cart, User cashier, {double customerPercent = 0}) =>
       validateDiscountIn(cart, cashier, stock.branch.id, customerPercent: customerPercent);
 
   static void validateDiscountIn(CartState cart, User cashier, String branchId, {double customerPercent = 0}) {
-    if (cart.discountFromCustomer &&
-        cart.discountType == DiscountType.percent &&
-        cart.discountValue <= customerPercent) {
-      return;
-    }
-    final pct = cart.discountPercentEquivalent;
-    if (pct > kAbsoluteMaxDiscountPercent) {
+    bool isAdmin(User u) => u.roleIn(branchId) == UserRole.admin;
+    if (cart.discountPercentEquivalent > kAbsoluteMaxDiscountPercent) {
       throw CheckoutException("Chegirma 100% dan oshmasligi kerak");
     }
-    if (pct > kCashierMaxDiscountPercent + 0.0001) {
-      final isAdmin = cashier.roleIn(branchId) == UserRole.admin;
-      final approved = cart.discountApprovedBy != null && cart.discountApprovedBy!.roleIn(branchId) == UserRole.admin;
-      if (!isAdmin && !approved) {
-        throw CheckoutException("20% dan yuqori chegirmani faqat Admin bera oladi");
-      }
+    if (isAdmin(cashier)) return;
+    final approvers = [cart.discountApprovedBy, for (final l in cart.lines) l.priceApprovedBy];
+    if (approvers.any((u) => u != null && !isAdmin(u))) {
+      throw CheckoutException("Chegirma yoki narxni faqat Admin tasdiqlay oladi");
+    }
+    final fromCustomer = cart.discountFromCustomer &&
+        cart.discountType == DiscountType.percent &&
+        cart.discountValue <= customerPercent;
+    if (cart.unapprovedConcessionPercent(includeDiscount: !fromCustomer) > kCashierMaxDiscountPercent + 0.0001) {
+      throw CheckoutException(cart.lines.any((l) => l.priceChanged)
+          ? "Narx va chegirma birga 20% dan oshdi — buni faqat Admin bera oladi"
+          : "20% dan yuqori chegirmani faqat Admin bera oladi");
     }
   }
 
@@ -89,6 +92,9 @@ class CheckoutService {
   }) async {
     if (cart.isEmpty) throw CheckoutException("Savat bo'sh");
     if (cart.lines.any((l) => l.qty <= 0)) throw CheckoutException("Miqdor 0 dan katta bo'lishi kerak");
+    if (cart.lines.any((l) => l.customPrice != null && l.customPrice! <= 0)) {
+      throw CheckoutException("Narx 0 dan katta bo'lishi kerak");
+    }
     final regular = cart.customer == null
         ? null
         : await (db.select(db.customers)..where((c) => c.id.equals(cart.customer!.id) & c.isDeleted.equals(false)))
@@ -227,6 +233,13 @@ class CheckoutService {
         userName: cashier.fullName,
       );
 
+      for (final l in cart.lines.where((l) => l.priceChanged)) {
+        await users.log(
+            cashier,
+            'cart_price_changed',
+            '${sale.receiptNo}: ${l.product.name}, narx ${Fmt.money(l.product.salePrice)} → ${Fmt.money(l.price)}'
+            '${l.priceApprovedBy != null ? ' (tasdiqladi: ${l.priceApprovedBy!.fullName})' : ''}');
+      }
       if (cart.discountApprovedBy != null) {
         await users.log(cart.discountApprovedBy!, 'discount_approved',
             '${sale.receiptNo}: ${cart.discountPercentEquivalent.toStringAsFixed(1)}% (${cart.discountAmount} so\'m)');

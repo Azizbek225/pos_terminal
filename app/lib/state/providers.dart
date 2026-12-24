@@ -277,6 +277,16 @@ class CartNotifier extends Notifier<CartState> {
     );
   }
 
+  /// Tovar narxini faqat shu chek uchun o'zgartirish (null — asl narx).
+  void setPrice(String productId, int? price, {User? approvedBy}) {
+    state = state.copyWith(lines: [
+      for (final l in state.lines)
+        l.product.id == productId
+            ? l.withPrice(price == l.product.salePrice ? null : price, approvedBy: approvedBy)
+            : l
+    ]);
+  }
+
   void increment(String productId, [double step = 1]) {
     final l = state.lines.firstWhere((x) => x.product.id == productId);
     setQty(productId, l.qty + step);

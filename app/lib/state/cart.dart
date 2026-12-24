@@ -5,18 +5,41 @@ enum DiscountType { none, percent, amount }
 
 /// Savatdagi bitta qator.
 class CartLine {
-  const CartLine({required this.product, required this.qty});
+  const CartLine({required this.product, required this.qty, this.customPrice, this.priceApprovedBy});
 
   final Product product;
   final double qty;
 
-  int get price => product.salePrice;
+  /// Shu chek uchun qo'lda qo'yilgan narx (null — tovarning o'z narxi).
+  /// Bazadagi tovar narxi o'zgarmaydi.
+  final int? customPrice;
+
+  /// Narxni 20% dan ko'p tushirishni tasdiqlagan Admin.
+  final User? priceApprovedBy;
+
+  int get price => customPrice ?? product.salePrice;
+
+  bool get priceChanged => price != product.salePrice;
+
+  /// Qo'lda tushirilgan qism (so'm, yaxlitlanmagan); narx oshirilgan bo'lsa 0.
+  double get markdown => price < product.salePrice ? qty * (product.salePrice - price) : 0;
+
+  double get markdownPercent =>
+      price < product.salePrice ? (product.salePrice - price) * 100 / product.salePrice : 0;
 
   /// Qator summasi (chegirmasiz), so'mga yaxlitlangan.
   int get gross => (qty * price).round();
 
-  CartLine copyWith({double? qty, Product? product}) =>
-      CartLine(product: product ?? this.product, qty: qty ?? this.qty);
+  CartLine copyWith({double? qty, Product? product}) => CartLine(
+        product: product ?? this.product,
+        qty: qty ?? this.qty,
+        customPrice: customPrice,
+        priceApprovedBy: priceApprovedBy,
+      );
+
+  /// Yangi narx (null — tovarning o'z narxiga qaytarish).
+  CartLine withPrice(int? price, {User? approvedBy}) =>
+      CartLine(product: product, qty: qty, customPrice: price, priceApprovedBy: price == null ? null : approvedBy);
 }
 
 /// Savat holati — o'zgarmas (immutable) obyekt; har o'zgarishda yangisi yaratiladi.
@@ -77,6 +100,17 @@ class CartState {
     final sub = subtotal;
     if (sub <= 0) return 0;
     return discountAmount * 100 / sub;
+  }
+
+  /// Admin tasdiqlamagan jami yon berish foizi: qo'lda tushirilgan narxlar va
+  /// chek chegirmasi birga. Kassirning 20% cheklovi shu bo'yicha tekshiriladi —
+  /// aks holda narx va chegirma ustma-ust qo'yilib, cheklov aylanib o'tilardi.
+  double unapprovedConcessionPercent({bool includeDiscount = true}) {
+    final markdown = lines.fold(0.0, (s, l) => l.priceApprovedBy == null ? s + l.markdown : s);
+    final base = subtotal + markdown;
+    if (base <= 0) return 0;
+    final discount = includeDiscount && discountApprovedBy == null ? discountAmount : 0;
+    return (markdown + discount) * 100 / base;
   }
 
   int get total => subtotal - discountAmount;

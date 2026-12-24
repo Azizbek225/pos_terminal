@@ -507,6 +507,16 @@ pastda to'liq ro'yxat (turi bo'yicha filtrlash mumkin). Monitoring sahifasida bu
 3. Bazada yo'q mijozning ismini shunchaki yozib qo'yish ham mumkin: u faqat chekda chiqadi.
 4. Barcha kassalarni yangi versiyaga o'tkazing: eski versiya ID raqam va skidkani bilmaydi.
 
+### 8.9. Savatda narxni o'zgartirish
+
+1. Savatdagi tovar narxini (qalamcha belgisi) bosing, yangi narxni yozing va **Qo'llash** ni bosing.
+2. Yangi narx faqat shu chekka tegishli: tovarning bazadagi narxi o'zgarmaydi. Eski narx ustidan
+   chizib ko'rsatiladi, **Asl narxga qaytarish** tugmasi uni tiklaydi.
+3. Kassir narxni 20% gacha tushira oladi (chek chegirmasi bilan birga hisoblanadi), undan ko'pi
+   Admin tasdig'i bilan. Narxni oshirish cheklanmagan.
+4. Chegirma va doimiy mijoz skidkasi yangi narxdan hisoblanadi.
+5. Har bir o'zgarish **O'zgarishlar** jurnaliga chek raqami, eski va yangi narx bilan yoziladi.
+
 ---
 
 ## 9. Birinchi ishga tushirish
