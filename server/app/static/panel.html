@@ -129,6 +129,7 @@ const branchName = (id) => (state.branches.find((b) => b.id === id) || {}).name 
 const PAY = { cash: 'Naqd', card: 'Karta', transfer: "O'tkazma", mixed: 'Aralash', debt: 'Nasiya' };
 const ACTIONS = {
   login: 'Tizimga kirish', discount_approved: 'Chegirma tasdiqlandi', refund: 'Chek qaytarildi',
+  cart_price_changed: "Savatda narx o'zgartirildi",
   product_created: "Yangi tovar qo'shildi", product_updated: "Tovar o'zgartirildi", price_changed: "Narx o'zgardi",
   product_deleted: "Tovar o'chirildi", category_saved: 'Kategoriya saqlandi', category_deleted: "Kategoriya o'chirildi",
   user_created: "Xodim qo'shildi", user_updated: "Xodim o'zgartirildi", user_deleted: "Xodim o'chirildi",

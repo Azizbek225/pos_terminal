@@ -11,6 +11,8 @@ avtomatik sinxronlanadi (notebook o'chiq bo'lsa ham telefon savdo qilaveradi).
 - **Kassa:** nom / shtrix-kod / artikul / kategoriya bo'yicha tez qidiruv, savat, chegirma
   (% yoki summa; kassir 20% gacha, undan ko'pi admin tasdig'i bilan), naqd / karta / o'tkazma /
   aralash to'lov, qaytim, chek chop etish. F2, F4, F8, F9, F12 tezkor tugmalari.
+- **Savatda narxni o'zgartirish:** qatordagi narx bosiladi, yangi narx faqat shu chekka qo'llanadi;
+  tovarning bazadagi narxi o'zgarmaydi (kassir 20% gacha tushiradi, ko'pi admin tasdig'i bilan).
 - **Doimiy mijozlar:** ism familiya, ID raqam (shtrix-kodli brelok) va doimiy skidka. To'lov
   oynasida brelok skanerlansa mijoz o'zi topiladi, skidkasi qo'llanadi; ism va ID chekda chiqadi.
 - **O'ng panel:** "Tez-tez sotiladigan" (7/30 kun, real vaqtda) va "Mavsumiy tavsiyalar"

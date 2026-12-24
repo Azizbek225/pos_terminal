@@ -23,6 +23,7 @@ enum ActivityKind {
 const kActivityLabels = <String, String>{
   'login': 'Tizimga kirish',
   'discount_approved': 'Chegirma tasdiqlandi',
+  'cart_price_changed': "Savatda narx o'zgartirildi",
   'refund': 'Chek qaytarildi',
   'product_created': "Yangi tovar qo'shildi",
   'product_updated': "Tovar o'zgartirildi",
@@ -46,7 +47,7 @@ ActivityKind activityKindOf(String action) {
   if (action.startsWith('product_') || action.startsWith('category_') || action == 'price_changed') {
     return ActivityKind.product;
   }
-  if (action == 'refund' || action == 'discount_approved') return ActivityKind.sale;
+  if (action == 'refund' || action == 'discount_approved' || action == 'cart_price_changed') return ActivityKind.sale;
   if (action.startsWith('supplier_')) return ActivityKind.supplier;
   if (action.startsWith('customer_')) return ActivityKind.sale;
   if (action.startsWith('user_') || action.startsWith('branch_') || action == 'login') return ActivityKind.staff;

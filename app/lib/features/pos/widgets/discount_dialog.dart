@@ -52,6 +52,11 @@ class _DiscountDialogState extends ConsumerState<_DiscountDialog> {
     return _type == DiscountType.percent ? _parsed : _parsed * 100 / subtotal;
   }
 
+  /// Admin tasdig'i kerakmi: savatda qo'lda tushirilgan narxlar bilan birga.
+  double _concessionOf(CartState cart) => cart
+      .copyWith(discountType: _type, discountValue: _parsed, discountApprovedBy: () => null)
+      .unapprovedConcessionPercent();
+
   Future<void> _apply() async {
     final cart = ref.read(cartProvider);
     final user = ref.read(authProvider)!;
@@ -68,15 +73,17 @@ class _DiscountDialogState extends ConsumerState<_DiscountDialog> {
     }
     User? approvedBy;
     final isAdmin = ref.read(currentRoleProvider) == UserRole.admin;
-    if (pct > kCashierMaxDiscountPercent && !isAdmin) {
+    final concession = _concessionOf(cart);
+    final overLimit = concession > kCashierMaxDiscountPercent + 0.0001;
+    if (overLimit && !isAdmin) {
       approvedBy = await requestAdminApproval(
         context,
         ref,
-        reason: '${pct.toStringAsFixed(1)}% chegirma — 20% dan yuqori chegirmani faqat Admin tasdiqlaydi.',
+        reason: '${concession.toStringAsFixed(1)}% chegirma${concession > pct + 0.05 ? " (o'zgartirilgan narxlar bilan)" : ''} — 20% dan yuqori chegirmani faqat Admin tasdiqlaydi.',
       );
       if (approvedBy == null) return;
     }
-    ref.read(cartProvider.notifier).setDiscount(_type, v, approvedBy: approvedBy ?? (isAdmin && pct > 20 ? user : null));
+    ref.read(cartProvider.notifier).setDiscount(_type, v, approvedBy: approvedBy ?? (isAdmin && overLimit ? user : null));
     if (mounted) Navigator.pop(context);
   }
 
@@ -129,7 +136,7 @@ class _DiscountDialogState extends ConsumerState<_DiscountDialog> {
           Text('Chegirma: ${Fmt.money(amount.clamp(0, cart.subtotal))}  (${pct.toStringAsFixed(1)}%)',
               style: const TextStyle(fontWeight: FontWeight.bold)),
           Text('To\'lanadi: ${Fmt.money((cart.subtotal - amount).clamp(0, cart.subtotal))}'),
-          if (pct > kCashierMaxDiscountPercent)
+          if (_concessionOf(cart) > kCashierMaxDiscountPercent + 0.0001)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text('20% dan yuqori — Admin tasdig\'i talab qilinadi',

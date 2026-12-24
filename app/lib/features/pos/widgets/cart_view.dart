@@ -6,8 +6,9 @@ import '../../../core/formatters.dart';
 import '../../../state/cart.dart';
 import '../../../state/providers.dart';
 import '../../shell/common_widgets.dart';
+import 'cart_price_dialog.dart';
 
-/// Savat: tovar qatorlari, miqdorni o'zgartirish va o'chirish.
+/// Savat: tovar qatorlari, miqdor va narxni o'zgartirish, o'chirish.
 class CartView extends ConsumerWidget {
   const CartView({super.key});
 
@@ -47,11 +48,41 @@ class _CartLineTile extends ConsumerWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
-      Text(
-        '${productPriceLabel(p)} / ${p.unit}'
-        '${p.barcode.isNotEmpty ? '  ·  ${p.barcode}' : ''}',
-        style: theme.textTheme.bodySmall,
-      ),
+      Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+        Tooltip(
+          message: "Narxni o'zgartirish",
+          child: InkWell(
+            key: ValueKey('cart-price-${p.id}'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => showCartPriceDialog(context, ref, line),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text.rich(
+                TextSpan(children: [
+                  if (line.priceChanged) ...[
+                    TextSpan(
+                      text: Fmt.money(p.salePrice),
+                      style: const TextStyle(decoration: TextDecoration.lineThrough),
+                    ),
+                    TextSpan(
+                      text: '  ${Fmt.money(line.price)}',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                    ),
+                  ] else
+                    TextSpan(text: productPriceLabel(p)),
+                  TextSpan(text: ' / ${p.unit} '),
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Icon(Icons.edit, size: 16, color: theme.colorScheme.primary),
+                  ),
+                ]),
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          ),
+        ),
+        if (p.barcode.isNotEmpty) Text(p.barcode, style: theme.textTheme.bodySmall),
+      ]),
       if (overStock)
         Text('Omborda: ${Fmt.qty(p.stockQty)} ${p.unit}',
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
